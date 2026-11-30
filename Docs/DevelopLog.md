@@ -9,6 +9,32 @@
 
 ---
 
+### 📅 [2026-11-30] 출시 APK를 앱 아이콘 넣어 다시 빌드 — 35,808,809바이트
+
+사용자 "비밀번호 입력했다. 빌드 진행하라". 커밋 `9c7179b` 그대로(작업 트리 깨끗) 빌드했다.
+
+**작업 내용**
+- 빌드 전: 비밀번호 두 칸이 차 있는지만 확인 · `QaScene` 765 통과(EditMode 570/570은 같은 커밋에서 앞서 통과). 앞 APK는 `ColoringBoot-1.0.0-old-20261130-noicon.apk`로 옮김.
+- Android로 전환 → 빌드 → WebGL로 되돌림. 에러 0 · 경고 2 · 35,808,809바이트(+59,172).
+- 빌드 부산물 `UniversalRenderPipelineGlobalSettings.asset`(3줄 빠짐)은 `git checkout --`으로 되돌림. `UnityConnectSettings.asset`은 이번엔 바뀌지 않았다.
+
+**확인한 것 — 도구로**
+- APK의 `mipmap/app_icon`(anydpi XML)이 `ic_launcher_background` · `ic_launcher_foreground`를 가리키고, 꺼낸 xxxhdpi 두 장(432px)을 겹친 그림이 `Assets/Art/Icon` 원본을 겹친 것과 픽셀 차이 0. 가장 작은 ldpi(81px)도 눈으로 봄(바퀴 모양 유지).
+- `aapt2 dump badging`: 패키지 `com.mulbadastudio.coloringboot` · 1.0.0(코드 1) · `targetSdk` 36 · 권한 `INTERNET`(+ 내부 서명 권한) · `arm64-v8a` — 전과 같음. `apksigner` v2 통과 · 인증서 SHA-256 `ebcd8252…1358c`(같은 출시 키).
+
+**해결된 이슈 · 알게 된 것**
+- `dump badging`의 아이콘 이름(`res/Qu.xml`)은 아이콘이 없던 APK와 같다 — 이름으로는 판단할 수 없어 리소스 표에서 경로를 찾아 그림을 꺼내 보았다(`TDD.md` §8에 적음).
+- APK 안의 예비 PNG `app_icon`(mdpi 한 장, 96px)은 Unity 로고로 남는다. 기본 아이콘(Default Icon) 칸에 그림을 넣어 한 번 더 빌드해 보았지만 그대로였다 → 그 설정 · 그림 · 스크립트 변경은 되돌리고 그 APK(35,808,805바이트)는 지웠다. 최소 API 26이라 기기는 늘 Adaptive를 쓰므로 그대로 둔다.
+- 두 번째 빌드의 첫 시도는 실패: 타깃 전환이 끝났다는 응답 직후 빌드를 걸어 `Error building Player because scripts are compiling`. `build_status`가 `completed`로 나와 스크립트가 성공으로 읽을 뻔했다(`result: Unknown` · 0바이트) → `editor_status`가 `ready`인 것을 세 번 본 뒤 빌드하고 `result` · `buildId`로 판정하게 고쳐 다시 실행(`TDD.md` §8에 적음).
+
+**휴대폰 확인(같은 날 — 사용자 "휴대폰 연결했다. 설치하고 커밋 · push 진행하라")**
+- `adb install -r` 성공. 설치 전후 `firstInstallTime` 2026-11-25 그대로(진행 기록 유지) · `lastUpdateTime`만 바뀜 · 기기의 `base.apk` 35,808,809바이트.
+- 화면으로 본 것: 앱 정보 화면(설정) 맨 위 아이콘이 색 바퀴 — 삼성 둥근 사각 마스크에 바퀴가 잘리지 않음(`Builds/Android/icon_appinfo.png`). 캡처 뒤 홈으로 돌려놓음. 홈 화면 자체는 캡처하지 않았다(다른 앱 · 알림이 찍혀서) — 사용자 눈으로.
+- 발견: 같은 화면 "권한"에 "근처 기기". `dumpsys package`의 요청 권한에 `android.permission.ACCESS_LOCAL_NETWORK`가 있고 런타임 권한으로 허용돼 있다(`REVOKE_WHEN_REQUESTED`). APK 매니페스트에는 없다(`aapt2` — `INTERNET`과 내부 서명 권한뿐) → Android 17(SDK 37)이 `INTERNET`을 가진 타깃 36 앱에 자동으로 붙인 것으로 본다(AI 추정 — Android 문서로 확인하지는 않음). 이번 빌드에서 생긴 것이 아니다(매니페스트 권한은 전과 같음). 조치 여부는 `Task.md` 9.3에 사용자 결정 항목으로.
+
+**확인 못 한 것**
+- 홈 화면 · 앱 서랍에서의 모습(사용자 확인), 게임 실행(이번 빌드로는 다시 열어 보지 않음 — 바뀐 것은 아이콘뿐).
+
 ### 📅 [2026-11-30] 앱 아이콘 — 색 바퀴(시안 B)로 지정 · 스토어 아이콘 · 그래픽 이미지
 
 사용자 "B안으로 진행하고 커밋하라". APK 다시 빌드는 서명 키 비밀번호가 필요해 아직 하지 않았다.
@@ -31,7 +57,7 @@
 - 그래픽 이미지가 원스토어에서 어떻게 잘려 보이는지 · 필수인지.
 
 **남은 것**
-- 사용자가 Publishing Settings에 비밀번호 입력 → APK 다시 빌드(`TDD.md` §8) → `aapt2`로 아이콘 확인 → 휴대폰 홈 화면 확인 → `BuildHistory.md`.
+- 사용자가 Publishing Settings에 비밀번호 입력 → APK 다시 빌드(`TDD.md` §8) → `aapt2`로 아이콘 확인 → 휴대폰 홈 화면 확인 → `BuildHistory.md`. → 같은 날 빌드함(위 항목).
 
 ### 📅 [2026-11-30] 원스토어 문의 답변 — Android(APK)로 등록 확정
 
