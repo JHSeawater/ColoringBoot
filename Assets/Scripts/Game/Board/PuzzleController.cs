@@ -43,7 +43,9 @@ namespace ColoringBoot.Game
         private const string WrongCellText = "손가락이 있는 칸에서 끌어 주세요";
         private const float GoalPulseScale = 0.12f;   // 따라 하기 1 클리어: 목표 그림이 커졌다 작아지는 정도 · 한 번 걸리는 초
         private const float GoalPulseCycle = 1f;
-        private const float MaxCountedFrame = 1f;     // 이보다 긴 프레임은 앱이 뒤로 갔다 온 것 — 걸린 시간에 넣지 않는다(2026-11-10 Android 실측: 복귀 첫 프레임에 나가 있던 시간이 통째로 들어옴)
+        private const float LessonStrokeSlow = 3f;    // 따라 하기(정해진 획)의 붓질 연출은 이 배수로 천천히 — 붓이 줄 끝에서 출발해 지나가는 것이 보이게(2026-11-30)
+        private const float LessonMixHold = 0.6f;     // 따라 하기(정해진 획): 붓이 다른 색을 만나 섞이는 칸에서 멈추는 초 — 섞이는 순간이 보이게(2026-12-01)
+        private const float MaxCountedFrame = 1f;    // 이보다 긴 프레임은 앱이 뒤로 갔다 온 것 — 걸린 시간에 넣지 않는다(2026-11-10 Android 실측: 복귀 첫 프레임에 나가 있던 시간이 통째로 들어옴)
 
         private int _lesson = -1;    // 따라 하기 레슨(-1 = 아님) — TutorialLessons
         private bool _trapDone;      // 레슨의 일부러 막혀 보기를 마쳤는가
@@ -263,8 +265,23 @@ namespace ColoringBoot.Game
             bool react = _session.IsSolved || (_session.IsDead && !wasDead);
             StopAfterStroke();
             Refresh(react);
-            float wave = _boardView.PlayStroke(_path, _pathBefore, count);
+            bool guided = _lesson >= 0 && !TutorialLessons.IsFree(_lesson);
+            float wave = _boardView.PlayStroke(_path, _pathBefore, _pathBrushes, count, guided ? LessonStrokeSlow : 1f, guided ? LessonMixHold : 0f);
             if (react) _afterStroke = StartCoroutine(AfterStroke(wave, _session.IsSolved));
+            else if (guided) _afterStroke = StartCoroutine(GuideAfterStroke(wave));
+        }
+
+        // 따라 하기(정해진 획): 붓이 줄을 다 지나간 뒤에 다음 획 안내를 보인다 — 그동안 안내를 치우고 보드 입력을 잠가 붓을 보게 한다(2026-11-30).
+        // 도중에 되돌리기 · 처음부터를 누르면 StopAfterStroke 뒤 Refresh가 잠금과 안내를 다시 정한다
+        private IEnumerator GuideAfterStroke(float wave)
+        {
+            _boardView.HideGuide();
+            _guideBanner.SetActive(false);
+            _boardView.SetInteractable(false);
+            yield return Wait(wave);
+            _afterStroke = null;
+            _boardView.SetInteractable(true);
+            ShowLessonGuide();
         }
 
         private IEnumerator AfterStroke(float wave, bool solved)

@@ -7,6 +7,7 @@ using UnityEngine;
 // Phase 4.3 아이콘 2종(자물쇠 · 별, 스테이지 선택 화면): entry=SpriteBuilder.BuildIcons — 작게(128px) 만든다
 // Phase 7.1 버튼 모양(디자인 시안 A): entry=SpriteBuilder.BuildRound — 둥근 사각형 바탕 · 외곽선(9-slice) · 얇은 육각 외곽선
 // 2026-11-13 따라 하기 · 힌트 손가락: entry=SpriteBuilder.BuildFinger — 사용자 그림(ArtSource/UI/finger2.png)을 줄이고 손끝을 pivot으로(색 그대로)
+// 2026-11-30 붓 표시(미리보기 출발 끝 · 붓질 연출): entry=SpriteBuilder.BuildBrush — 붓 전체 모양 Brush · 붓털 안쪽 BrushTip(붓 색을 입힘), 붓끝이 pivot
 public static class SpriteBuilder
 {
     private const string Folder = "Assets/Art/Sprites";
@@ -24,6 +25,8 @@ public static class SpriteBuilder
     private const string FingerSource = "ArtSource/UI/finger2.png";  // 손가락 표시 원본(사용자 그림 — 2026-11-13 finger.png에서 바꿈)
     private const int FingerHeight = 256;    // 손가락 스프라이트 높이(픽셀)
     private const byte AlphaCut = 128;       // 여백 · 손끝을 찾을 때 불투명으로 보는 알파
+    private const float BrushTipAt = -0.82f; // 붓끝 자리(x = y, [-1, 1] 기준) — 붓은 오른쪽 위로 기울어 있다
+    private const float BrushLine = 0.07f;   // 붓털 테두리 두께
 
     public static string Build()
     {
@@ -75,6 +78,34 @@ public static class SpriteBuilder
         Vector2[] inner = Hexagon(HexRadius * (1f - HexLineWidth));
         Save("HexLine", p => Inside(hex, p) && !Inside(inner, p));
         return $"버튼 모양 4종(RoundFill · RoundRing 반지름 {RoundRadius} · FrameRing 반지름 {FrameRadius} · 선 {RoundLine} · HexLine) → {Folder}";
+    }
+
+    // 붓 표시(2026-11-30): 붓끝에서 자루 끝까지 축 거리 u, 축에서 벗어난 거리 v로 모양을 정한다 — 붓털(0~0.8) · 물림쇠(~1.02) · 자루(~2.2, 끝은 둥글게)
+    // Brush = 전체 모양(BoardView가 어두운 색을 입힘), BrushTip = 붓털 안쪽(지금 붓 색을 입힘). 둘 다 붓끝이 pivot
+    public static string BuildBrush()
+    {
+        var tip = new Vector2(BrushTipAt, BrushTipAt);
+        var axis = new Vector2(1f, 1f).normalized;
+        float HalfWidth(float u)
+        {
+            if (u < 0f) return -1f;
+            if (u < 0.5f) return 0.25f * Mathf.Sqrt(u / 0.5f);
+            if (u < 0.8f) return Mathf.Lerp(0.25f, 0.21f, (u - 0.5f) / 0.3f);
+            if (u < 1.02f) return 0.21f;
+            if (u < 2.2f) return Mathf.Lerp(0.17f, 0.12f, (u - 1.02f) / 1.18f);
+            float over = u - 2.2f;
+            return over < 0.12f ? Mathf.Sqrt(0.12f * 0.12f - over * over) : -1f;
+        }
+        bool InBrush(Vector2 p, float inset, float from, float to)
+        {
+            Vector2 d = p - tip;
+            float u = Vector2.Dot(d, axis), v = Mathf.Abs(d.x * axis.y - d.y * axis.x);
+            return u >= from && u <= to && v <= HalfWidth(u) - inset;
+        }
+        var pivot = Vector2.one * ((BrushTipAt + 1f) * 0.5f);
+        Save("Brush", p => InBrush(p, 0f, 0f, 3f), Size, 0f, pivot);
+        Save("BrushTip", p => InBrush(p, BrushLine, BrushLine, 0.8f), Size, 0f, pivot);
+        return $"붓 표시 2종(Brush · BrushTip, {Size}px · pivot {pivot.x:0.00}) → {Folder}";
     }
 
     // 따라 하기 · 힌트 손가락 표시(2026-11-13): 사용자 그림 ArtSource/UI/finger2.png(원본은 그대로)를 여백을 잘라 높이 FingerHeight로 줄이고,
@@ -182,7 +213,7 @@ public static class SpriteBuilder
     }
 
     // border > 0이면 9-slice 테두리(픽셀)
-    private static void Save(string name, System.Func<Vector2, bool> shape, int size = Size, float border = 0f)
+    private static void Save(string name, System.Func<Vector2, bool> shape, int size = Size, float border = 0f, Vector2? pivot = null)
     {
         var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
         var pixels = new Color32[size * size];
@@ -204,7 +235,7 @@ public static class SpriteBuilder
             }
         }
         texture.SetPixels32(pixels);
-        WriteSprite(name, texture, Vector4.one * border, null);
+        WriteSprite(name, texture, Vector4.one * border, pivot);
     }
 
     // PNG로 쓰고(텍스처는 지움) UI 스프라이트로 임포트한다. pivot이 없으면 가운데 — Save · BuildFinger 공용(2026-11-13 리뷰 7)

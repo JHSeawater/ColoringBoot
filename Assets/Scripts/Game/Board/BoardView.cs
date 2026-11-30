@@ -28,6 +28,10 @@ namespace ColoringBoot.Game
         private const float GuideMovePart = 0.7f;    // 그중 움직이는 비율
         private const float GuideDistance = 1.7f;    // 움직이는 거리
         private const float GuideSize = 1.5f;        // 표시 높이(칸 반지름 배) — 너비는 그림 비율대로
+        private const float BrushSize = 1.5f;        // 붓 표시 한 변(칸 반지름 배)
+        private const float BrushPulse = 1.35f;      // 섞이는 칸에서 멈춘 붓이 커졌다 돌아오는 배율(따라 하기)
+        private const float HeadSize = 1.3f;         // 미리보기 선 끝 화살촉 한 변
+        private const float HeadShaft = 0.262f;      // 화살촉 그림에서 가운데 → 자루 시작(한 변 대비) — 이만큼 밀어 선 끝에 잇는다
 
         [SerializeField] private CellView _cellPrefab;
         [SerializeField] private Button _directionButtonPrefab;
@@ -53,6 +57,13 @@ namespace ColoringBoot.Game
         [SerializeField] private MotionSettings _motion;
         [Tooltip("안내 손가락 표시(튜토리얼 · 힌트) — 비우면 표시 없음(목표 썸네일 · 레벨 에디터)")]
         [SerializeField] private Sprite _guideSprite;
+        [Tooltip("붓 표시(미리보기 선의 출발 끝 · 붓질 연출에서 줄을 지나감, 2026-11-30) — 비우면 표시 없음(목표 썸네일 · 레벨 에디터)")]
+        [SerializeField] private Sprite _brushSprite;
+        [Tooltip("붓 표시의 붓털 — 지금 붓 색을 입힌다")]
+        [SerializeField] private Sprite _brushTipSprite;
+        [Tooltip("미리보기 선의 나가는 끝 화살촉 — 비우면 표시 없음")]
+        [SerializeField] private Sprite _headSprite;
+        [SerializeField] private Color _brushColor = new Color32(0x38, 0x22, 0x0D, 0xFF);
 
         // 붓질 요청 (칸 인덱스, 방향)
         public event Action<int, HexDirection> BrushRequested;
@@ -91,7 +102,18 @@ namespace ColoringBoot.Game
         private Vector2 _basePosition;
         private int[] _waveCells;
         private PaintColor[] _waveBefore;
+        private PaintColor[] _waveBrushes;
+        private float[] _waveAt;   // 칸마다 새 모습이 되는 시각(초) — 섞이는 칸은 붓이 멈춘 만큼 늦다
         private int _waveCount;
+        private float _waveStep;
+        private float _waveHold;
+
+        // 붓 표시 (2026-11-30): 미리보기용 · 연출용을 따로 둔다(연출 중에 다음 획을 끌 수 있다). 화살촉은 미리보기 선의 나가는 끝
+        private Image _previewBrush;
+        private Image _previewBrushTip;
+        private Image _waveBrush;
+        private Image _waveBrushTip;
+        private Image _trailHead;
 
         // 안내 손가락 표시 (튜토리얼 · 힌트, 2026-10-07)
         private Image _guide;
@@ -146,6 +168,8 @@ namespace ColoringBoot.Game
             _traceBrushes = new PaintColor[count];
             _waveCells = new int[count];
             _waveBefore = new PaintColor[count];
+            _waveBrushes = new PaintColor[count];
+            _waveAt = new float[count];
             for (int i = 0; i < count; i++) _cells[i] = Instantiate(_cellPrefab, transform);
 
             // 미리보기 선: 줄 칸 수 + 1 구간이 최대 — 칸 위, 방향 버튼 아래에 그린다
@@ -157,6 +181,20 @@ namespace ColoringBoot.Game
                 _trail[k] = segment.GetComponent<Image>();
                 _trail[k].raycastTarget = false;
                 segment.SetActive(false);
+            }
+
+            // 붓 표시 · 화살촉: 미리보기 선 위, 손가락 아래에 그린다
+            _trailHead = null;
+            if (_headSprite != null)
+            {
+                _trailHead = NewImage("TrailHead", transform, _headSprite);
+                _trailHead.gameObject.SetActive(false);
+            }
+            _previewBrush = _waveBrush = _previewBrushTip = _waveBrushTip = null;
+            if (_brushSprite != null && _brushTipSprite != null)
+            {
+                _previewBrush = NewBrush("PreviewBrush", out _previewBrushTip);
+                _waveBrush = NewBrush("WaveBrush", out _waveBrushTip);
             }
 
             // 안내 손가락 표시: 미리보기 선 위, 방향 버튼 아래에 그린다(버튼을 가리지 않게 — 2026-11-13 리뷰 2). 스프라이트 pivot(손끝)이 칸 가운데에 오게 한다
@@ -300,6 +338,41 @@ namespace ColoringBoot.Game
         }
 
         private Color ColorOf(PaintColor color) => color == PaintColor.Empty ? _emptyColor : _palette.Get(color);
+
+        private static Image NewImage(string name, Transform parent, Sprite sprite)
+        {
+            var image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            image.transform.SetParent(parent, false);
+            image.sprite = sprite;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        // 붓 표시: 붓 전체 모양 위에 붓털을 겹친다 — 붓끝(스프라이트 pivot)이 놓는 자리에 온다. 꺼 둔 채로 돌려준다
+        private Image NewBrush(string name, out Image tip)
+        {
+            Image brush = NewImage(name, transform, _brushSprite);
+            brush.rectTransform.pivot = _brushSprite.pivot / _brushSprite.rect.size;
+            tip = NewImage("Tip", brush.transform, _brushTipSprite);
+            tip.rectTransform.anchorMin = Vector2.zero;
+            tip.rectTransform.anchorMax = Vector2.one;
+            tip.rectTransform.sizeDelta = Vector2.zero;
+            brush.gameObject.SetActive(false);
+            return brush;
+        }
+
+        // 붓끝을 at에 놓고 붓털에 color를 입힌다(빈 붓은 빈칸 색). alpha로 함께 흐려진다
+        private void PlaceBrush(Image brush, Image tip, Vector2 at, PaintColor color, float alpha)
+        {
+            brush.rectTransform.anchoredPosition = at;
+            brush.rectTransform.sizeDelta = Vector2.one * (BrushSize * _radius);
+            Color body = _brushColor, bristle = ColorOf(color);
+            body.a *= alpha;
+            bristle.a *= alpha;
+            brush.color = body;
+            tip.color = bristle;
+            brush.gameObject.SetActive(true);
+        }
 
         private static void AddTrigger(EventTrigger trigger, EventTriggerType type, Action action)
         {

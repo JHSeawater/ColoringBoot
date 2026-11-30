@@ -43,6 +43,12 @@ public static class QaScene
         // 따라 하기 · 힌트 손가락 표시(2026-10-07): 플레이 보드만
         Expect(new SerializedObject(area.GetComponent<BoardView>()).FindProperty("_guideSprite").objectReferenceValue != null, "BoardArea 안내 손가락 표시");
         Expect(new SerializedObject(safeArea.Find("BoardScreen/TargetView").GetComponent<BoardView>()).FindProperty("_guideSprite").objectReferenceValue == null, "TargetView 안내 표시 없음");
+        // 붓 표시 · 화살촉(2026-11-30): 플레이 보드만
+        foreach (string field in new[] { "_brushSprite", "_brushTipSprite", "_headSprite" })
+        {
+            Expect(new SerializedObject(area.GetComponent<BoardView>()).FindProperty(field).objectReferenceValue != null, $"BoardArea 붓 표시 {field}");
+            Expect(new SerializedObject(safeArea.Find("BoardScreen/TargetView").GetComponent<BoardView>()).FindProperty(field).objectReferenceValue == null, $"TargetView 붓 표시 없음 {field}");
+        }
         foreach (string banner in new[] { "BoardScreen/ClearBanner", "BoardScreen/StuckBanner", "BoardScreen/GuideBanner" })
             Expect(safeArea.Find(banner)?.GetComponent<ScreenFade>() != null, $"{banner} 전환(ScreenFade)");
 

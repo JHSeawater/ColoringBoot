@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace ColoringBoot.Game
 {
-    // BoardView 붓질 미리보기 — 붓 경로 선 · 칠해질 칸의 결과 색 (경로는 Core Trace, 필드는 BoardView.cs) · 안내 손가락 표시
+    // BoardView 붓질 미리보기 — 붓 경로 선(출발 끝에 붓 표시 · 나가는 끝에 화살촉) · 칠해질 칸의 결과 색 (경로는 Core Trace, 필드는 BoardView.cs) · 안내 손가락 표시
     public sealed partial class BoardView
     {
         // 안내 (튜토리얼 · 힌트, 2026-10-07): cell에서 dir 쪽으로 끄는 손가락 표시 + 그 획의 미리보기. HideGuide · 다음 끌기까지 남는다.
@@ -57,7 +57,8 @@ namespace ColoringBoot.Game
             }
         }
 
-        // 미리보기: 붓 경로(붓 색이 묻은 구간은 그 색, 빈 붓은 가는 선)와 칠해질 칸의 결과 색
+        // 미리보기: 붓 경로(붓 색이 묻은 구간은 그 색, 빈 붓은 가는 선)와 칠해질 칸의 결과 색.
+        // 붓은 누른 칸이 아니라 줄 끝에서 출발한다 — 출발 끝에 빈 붓, 나가는 끝에 화살촉을 그려 어디서 어디로 가는지 보인다(2026-11-30)
         private void ShowPreview(int cell, HexDirection dir)
         {
             ClearPreview();
@@ -68,12 +69,22 @@ namespace ColoringBoot.Game
             int count = _session.Trace(cell, dir, _traceCells, _traceBrushes);
             Vector2 toward = _directionVectors[(int)dir];
             Vector2 previous = _centers[_traceCells[0]] - toward * (TrailOvershoot * _radius);
+            if (_previewBrush != null) PlaceBrush(_previewBrush, _previewBrushTip, previous, PaintColor.Empty, 1f);
             for (int k = 0; k <= count; k++)
             {
                 Vector2 next = k < count ? _centers[_traceCells[k]] : _centers[_traceCells[count - 1]] + toward * (TrailOvershoot * _radius);
                 PaintColor brush = k == 0 ? PaintColor.Empty : _traceBrushes[k - 1];
                 DrawSegment(_trail[k], previous, next, brush);
                 previous = next;
+            }
+            if (_trailHead != null)
+            {
+                RectTransform head = _trailHead.rectTransform;
+                head.sizeDelta = Vector2.one * (HeadSize * _radius);
+                head.anchoredPosition = previous + toward * (HeadShaft * HeadSize * _radius);
+                head.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(toward.y, toward.x) * Mathf.Rad2Deg);
+                _trailHead.color = _trail[count].color;   // 마지막 구간과 같은 색
+                _trailHead.gameObject.SetActive(true);
             }
 
             for (int k = 0; k < count; k++)
@@ -89,6 +100,8 @@ namespace ColoringBoot.Game
             _previewCell = -1;
             if (_trail == null) return;
             for (int k = 0; k < _trail.Length; k++) _trail[k].gameObject.SetActive(false);
+            if (_trailHead != null) _trailHead.gameObject.SetActive(false);
+            if (_previewBrush != null) _previewBrush.gameObject.SetActive(false);
             for (int i = 0; i < _cells.Length; i++) _cells[i].SetGhost(false, Color.clear);
         }
 
