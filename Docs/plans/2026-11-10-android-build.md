@@ -37,7 +37,7 @@
 - 챕터 그림은 Chapter1 · Chapter2 두 폴더가 있다. 뒤로가기 표 밖의 패널은 2초 뒤 사라지는 잠금 안내뿐이고, 기록 패널은 Android에서 열리지 않는다.
 
 폰 실측(2026-11-10 adb — 구현 때 참고):
-- 기기: SM-S937N(Galaxy S25 Edge) · 시리얼 `R5CY50WWKLD` · `arm64-v8a`(ARM64 전용 빌드와 맞음) · `device` 상태 · USB 디버깅 켜짐 · 무선 디버깅 꺼짐.
+- 기기: SM-S937N(Galaxy S25 Edge) · `arm64-v8a`(ARM64 전용 빌드와 맞음) · `device` 상태 · USB 디버깅 켜짐 · 무선 디버깅 꺼짐.
 - OS: **Android 17(API 37)** · One UI 9.0 · 빌드 `CP2A.260605.016.S937NKSUADZIF`. 위 "Android 16 이상 · 타깃 36 이상" 조건에서 OS 쪽은 이미 해당한다. 타깃이 36 이상으로 빌드되면 시스템이 `KEYCODE_BACK`을 보내지 않으므로 뒤로가기는 Unity 합성 경로에 기댄다.
 - 화면: 1440×3120(비율 약 2.17, `androidMaxAspectRatio: 2.4` 안) · 기본 600dpi, 현재 560dpi로 재정의됨 · 세로.
 - 저장 공간: `/data` 여유 326GB. `com.jhseawater.coloringboot` 설치본 없음(패키지 이름 충돌 없음).
@@ -110,7 +110,7 @@
 
 공통: `build`는 `dry_run=true` 결과를 보여 주고 승인받은 뒤 `confirm=true`로 실행한다(`CLAUDE.md` §3). `outputPath`는 기본값(마지막 경로)에 맡기지 않고 Android는 `Builds/Android/ColoringBoot.apk`로 준다. `switch_build_target`은 `dry_run`이 없으므로 승인만 받고 `confirm=true`로 실행한다. Development 빌드는 `options: ["Development", "DetailedBuildReport"]`로 준다(`options`를 주면 기본 `DetailedBuildReport`가 빠진다).
 
-측정 수단(단계 3 · 4 · 5 공용, adb는 `.../AndroidPlayer/SDK/platform-tools/adb.exe`). 이 계획의 `adb` 명령은 모두 `adb -s R5CY50WWKLD`로 실행한다(`emulator-5562` 오인식 — 위 폰 실측):
+측정 수단(단계 3 · 4 · 5 공용, adb는 `.../AndroidPlayer/SDK/platform-tools/adb.exe`). 이 계획의 `adb` 명령은 모두 `adb -s <시리얼>`(`adb devices`로 확인)로 실행한다(`emulator-5562` 오인식 — 위 폰 실측):
 
 | 항목 | 방법 | 기록 |
 |---|---|---|
@@ -223,4 +223,4 @@
 - [x] S25 Edge: 설정 → 휴대전화 정보 → 소프트웨어 정보 → 빌드번호 7번 탭 → 개발자 옵션 → USB 디버깅 켜기 — 2026-11-10 adb 확인(`development_settings_enabled=1` · `adb_enabled=1`)
 - [x] 보안 설정의 "자동 차단"(Auto Blocker)이 켜져 있으면 테스트 동안 끄기(USB 명령과 앱 설치를 막는다) — 사용자가 완료했다고 알림(2026-11-10). adb로는 상태를 읽을 수 없어 단계 3의 `adb install` 성공을 확인한 뒤 체크한다
 - [x] USB로 PC에 연결하고 폰에 뜨는 "USB 디버깅 허용"에서 허용 — 2026-11-10 adb 확인(`device` 상태, `unauthorized` 아님)
-- [x] 연결과 허용을 마쳤다고 알려 주기. `adb devices` 확인은 Claude가 전체 경로로 한다(adb가 PATH에 없음). `unauthorized`면 폰에서 다시 허용, 목록에 없으면 Samsung USB 드라이버 설치 — 2026-11-10 확인(시리얼 `R5CY50WWKLD`)
+- [x] 연결과 허용을 마쳤다고 알려 주기. `adb devices` 확인은 Claude가 전체 경로로 한다(adb가 PATH에 없음). `unauthorized`면 폰에서 다시 허용, 목록에 없으면 Samsung USB 드라이버 설치 — 2026-11-10 확인
