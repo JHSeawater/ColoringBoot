@@ -30,7 +30,7 @@
 **휴대폰 확인(같은 날 — 사용자 "휴대폰 연결했다. 설치하고 커밋 · push 진행하라")**
 - `adb install -r` 성공. 설치 전후 `firstInstallTime` 2026-11-25 그대로(진행 기록 유지) · `lastUpdateTime`만 바뀜 · 기기의 `base.apk` 35,808,809바이트.
 - 화면으로 본 것: 앱 정보 화면(설정) 맨 위 아이콘이 색 바퀴 — 삼성 둥근 사각 마스크에 바퀴가 잘리지 않음(`Builds/Android/icon_appinfo.png`). 캡처 뒤 홈으로 돌려놓음. 홈 화면 자체는 캡처하지 않았다(다른 앱 · 알림이 찍혀서) — 사용자 눈으로.
-- 발견: 같은 화면 "권한"에 "근처 기기". `dumpsys package`의 요청 권한에 `android.permission.ACCESS_LOCAL_NETWORK`가 있고 런타임 권한으로 허용돼 있다(`REVOKE_WHEN_REQUESTED`). APK 매니페스트에는 없다(`aapt2` — `INTERNET`과 내부 서명 권한뿐) → Android 17(SDK 37)이 `INTERNET`을 가진 타깃 36 앱에 자동으로 붙인 것으로 본다(AI 추정 — Android 문서로 확인하지는 않음). 이번 빌드에서 생긴 것이 아니다(매니페스트 권한은 전과 같음). 조치 여부는 `Task.md` 9.3에 사용자 결정 항목으로.
+- 발견: 같은 화면 "권한"에 "근처 기기". `dumpsys package`의 요청 권한에 `android.permission.ACCESS_LOCAL_NETWORK`가 있고 런타임 권한으로 허용돼 있다(`REVOKE_WHEN_REQUESTED`). APK 매니페스트에는 없다(`aapt2` — `INTERNET`과 내부 서명 권한뿐) → Android 17(SDK 37)이 `INTERNET`을 가진 타깃 36 앱에 자동으로 붙인 것(같은 날 Android 문서로 확인 — `developer.android.com/privacy-and-security/local-network-permission`: 타깃 37 미만은 암묵적 허용, 매니페스트에 넣지 말라고 안내). 이번 빌드에서 생긴 것이 아니다(매니페스트 권한은 전과 같음). 조치 여부는 `Task.md` 9.3에 사용자 결정 항목으로 → 사용자 "1번으로 진행하라": APK는 그대로 두고 `StoreListing.md` 권한설명에 "근처 기기" 줄을 더함(`DECISIONS.md` 같은 날).
 
 **확인 못 한 것**
 - 홈 화면 · 앱 서랍에서의 모습(사용자 확인), 게임 실행(이번 빌드로는 다시 열어 보지 않음 — 바뀐 것은 아이콘뿐).

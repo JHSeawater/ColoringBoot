@@ -66,7 +66,10 @@
 
 ```
 인터넷: 게임 엔진(Unity)이 기본으로 포함하는 권한입니다. 이 앱은 이 권한으로 정보를 보내거나 받지 않습니다.
+근처 기기: Android 17 이상에서 앱 정보에 표시될 수 있습니다. 인터넷 권한이 있는 앱에 운영체제가 자동으로 붙이는 항목이며, 이 앱은 근처 기기나 같은 네트워크의 기기에 접속하지 않습니다.
 ```
+
+둘째 줄은 2026-11-30에 더했다(사용자 결정 — `DECISIONS.md`). APK가 선언한 권한은 `INTERNET`뿐이다. Android 17(API 37)은 `INTERNET`을 선언하고 타깃 SDK가 37 미만인 앱에 `ACCESS_LOCAL_NETWORK`(`NEARBY_DEVICES` 그룹 → 화면 표시 "근처 기기")를 암묵적으로 허용한다 — 출처 `developer.android.com/privacy-and-security/local-network-permission`. 타깃 SDK를 37로 올리면 이 자동 허용이 없어지므로(매니페스트에 넣지 않으면 표시도 없어진다) 그때 이 줄을 뺀다.
 
 ## 키워드 (9개 — 1~10개)
 
