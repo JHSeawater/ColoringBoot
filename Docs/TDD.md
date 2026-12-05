@@ -56,8 +56,7 @@
 
 * WebGL Build Support 설치 · 활성 빌드 타깃 WebGL 확인(`list_build_targets` · `get_build_settings`). WebGL은 품질 레벨 `Mobile`(→ `Mobile_RPAsset`, URP)을 쓴다. 적용된 설정: 압축 Brotli + Decompression Fallback · Managed Stripping High · IL2CPP OptimizeSize · 기본 캔버스 540×960 · 데이터 캐싱 · 스레드 끔 · 스플래시 끔(Phase 4.1) · 전용 템플릿 `PROJECT:ColoringBoot` · 제품 이름 "컬러링붓" · Name Files As Hashes(Phase 7.6, `AgentScripts/Setup/Phase7WebTemplate.cs`). 텍스처 압축: 챕터 그림만 ASTC(선화 4×4 · 색칠 단계 6×6, `ChapterArtBuilder`), UI 스프라이트는 압축하지 않음(2026-10-11 사용자 결정 — 휴대폰이 그대로 써 메모리가 줄고, PC 브라우저는 불러올 때 푼다).
 * 설정 이유: GitHub Pages는 `Content-Encoding: br` 헤더를 주지 못해 Brotli 파일이 그대로는 로드에 실패한다 → Decompression Fallback. 빌드 파일 이름이 매번 같으면 브라우저가 GitHub Pages 캐시(10분)의 옛 파일과 새 파일을 섞어 `RangeError: Maximum call stack size exceeded`로 멈춘다(2026-10-03) → Name Files As Hashes · 템플릿 CSS는 `index.html` 안에.
-* WebGL 전용 코드는 안전영역 하나(§5 — `SafeAreaFitter`의 `#if UNITY_WEBGL && !UNITY_EDITOR` · jslib 1개). Android APK와 에디터에는 들어가지 않는다.
-* 빌드 크기 · 첫 로딩 · 배포 이력은 `Docs/BuildHistory.md`.
+* WebGL 전용 코드는 둘(§5 — 안전영역 `SafeAreaFitter` · 사용자 식별 값 `TossUser`의 `#if UNITY_WEBGL && !UNITY_EDITOR` · jslib 2개, 모두 WebGL 전용 플러그인 설정). Android APK와 에디터에는 들어가지 않는다.* 빌드 크기 · 첫 로딩 · 배포 이력은 `Docs/BuildHistory.md`.
 
 ## 7. 한글 폰트
 

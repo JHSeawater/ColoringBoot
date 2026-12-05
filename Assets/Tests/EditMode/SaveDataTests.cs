@@ -15,6 +15,7 @@ namespace ColoringBoot.Core.Tests
         private const string StatsKey = "ColoringBoot.PlayStats";
         private const string EndlessKey = "ColoringBoot.Endless";
         private const string HintsKey = "ColoringBoot.Hints";
+        private const string UserKey = "ColoringBoot.User";
         private const string Backup = ".Unread";
         private const long Now = 1_800_000_000;   // 힌트 테스트 기준 시각(유닉스 초)
         private static readonly string[] RecordKeys = { ProgressKey, StatsKey, EndlessKey, HintsKey };
@@ -23,7 +24,12 @@ namespace ColoringBoot.Core.Tests
         {
             public readonly Dictionary<string, string> Values = new Dictionary<string, string>();
             public string Load(string key) => Values.TryGetValue(key, out string value) ? value : null;
-            public void Save(string key, string value) => Values[key] = value;
+            public int Saves;   // Save를 부른 횟수
+            public void Save(string key, string value)
+            {
+                Saves++;
+                Values[key] = value;
+            }
             public void Delete(string key) => Values.Remove(key);
         }
 
@@ -221,6 +227,56 @@ namespace ColoringBoot.Core.Tests
             data.Progress.RecordClear("Grape", 7);
             data.SaveProgress();
             Assert.AreEqual(data.Progress.Serialize(), store.Load(ProgressKey), "?reset 뒤에는 그 실행에서도 정상 저장");
+        }
+
+        // 앱인토스 사용자 식별 값 (2026-12-05, Docs/plans/2026-12-05-toss-integration.md 3단계) — 처음 · 같음 · 다름
+        [Test]
+        public void RememberUser_First_SavesWithoutLog()
+        {
+            var store = new MemoryStore();
+            var data = new SaveData(store);
+
+            Assert.AreEqual(UserCheck.First, data.RememberUser("hashA"));
+
+            Assert.AreEqual("hashA", store.Load(UserKey));
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public void RememberUser_Same_NoWriteNoLog()
+        {
+            var store = new MemoryStore();
+            store.Values[UserKey] = "hashA";
+            var data = new SaveData(store);
+
+            Assert.AreEqual(UserCheck.Same, data.RememberUser("hashA"));
+
+            Assert.AreEqual("hashA", store.Load(UserKey));
+            Assert.AreEqual(0, store.Saves, "같으면 저장소를 부르지 않음");
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        // 다르면 경고 한 번 · 새 값으로 바꿈 · 진행 기록은 그대로. 다음 실행부터는 같음이라 경고가 쌓이지 않는다
+        [Test]
+        public void RememberUser_Changed_WarnsOnceReplacesAndKeepsRecords()
+        {
+            var progress = new Progress();
+            progress.RecordClear("Grape", 5);
+            var store = new MemoryStore();
+            store.Values[UserKey] = "hashA";
+            store.Values[ProgressKey] = progress.Serialize();
+            var data = new SaveData(store);
+            ExpectWarning(UserKey);
+
+            Assert.AreEqual(UserCheck.Changed, data.RememberUser("hashB"));
+
+            Assert.AreEqual("hashB", store.Load(UserKey), "새 값으로 바꿈");
+            Assert.AreEqual(progress.Serialize(), store.Load(ProgressKey), "진행 기록은 그대로");
+            Assert.AreEqual(5, data.Progress.BestMoves("Grape"));
+            LogAssert.NoUnexpectedReceived();
+
+            Assert.AreEqual(UserCheck.Same, new SaveData(store).RememberUser("hashB"), "다음 실행은 같음");
+            LogAssert.NoUnexpectedReceived();
         }
     }
 }

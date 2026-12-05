@@ -4,7 +4,15 @@ using UnityEngine;
 
 namespace ColoringBoot.Game
 {
-    // 저장하는 것 전부 — 진행(Progress) · 플레이테스트 기록(PlayStats) · 무한 모드 진행(EndlessProgress) · 힌트 개수(HintStock) · 설정(기호 · 소리). 저장소는 인터페이스 뒤(CLAUDE.md §5 플랫폼 서비스)
+    // RememberUser의 결과 — 저장된 식별 값이 없음 / 같음 / 다름
+    public enum UserCheck
+    {
+        First,
+        Same,
+        Changed,
+    }
+
+    // 저장하는 것 전부 — 진행(Progress) · 플레이테스트 기록(PlayStats) · 무한 모드 진행(EndlessProgress) · 힌트 개수(HintStock) · 설정(기호 · 소리) · 앱인토스 사용자 식별 값. 저장소는 인터페이스 뒤(CLAUDE.md §5 플랫폼 서비스)
     public sealed class SaveData
     {
         private const string ProgressKey = "ColoringBoot.Progress";
@@ -14,6 +22,7 @@ namespace ColoringBoot.Game
         private const string TutorialKey = "ColoringBoot.Tutorial";   // 따라 하기를 봤는가 (2026-10-07)
         private const string EndlessKey = "ColoringBoot.Endless";     // 무한 모드 진행 (2026-10-07)
         private const string HintsKey = "ColoringBoot.Hints";         // 힌트 개수 · 충전 시각 (2026-11-25)
+        private const string UserKey = "ColoringBoot.User";           // 앱인토스 사용자 식별 값(User.getAnonymousKey 해시) (2026-12-05)
         private const string UnreadSuffix = ".Unread";                // 읽다 버린 원본 백업 (2026-11-19)
         private const string On = "1";
         private const string Off = "0";
@@ -81,6 +90,18 @@ namespace ColoringBoot.Game
 
         // 힌트는 쓸 때 · 채울 때만 저장한다 — 시간 충전은 저장한 (개수, 시각)에서 다시 계산된다
         public void SaveHints() => SaveRecord(HintsKey, Hints.Serialize());
+
+        // 토스가 준 사용자 식별 값을 기억한다 — 처음 · 다름이면 새 값을 저장한다. 다름은 경고 한 번(다음 실행부터는 같음), 기록은 그대로 둔다
+        // (토스 저장소가 사용자별로 나뉘는지 몰라 지우지 않는다 — 2026-12-05 사용자 결정). 식별 값은 로그에 남기지 않는다
+        public UserCheck RememberUser(string hash)
+        {
+            string saved = _store.Load(UserKey);
+            if (saved == hash) return UserCheck.Same;
+            _store.Save(UserKey, hash);
+            if (saved == null) return UserCheck.First;
+            Debug.LogWarning($"[저장] {UserKey}: 저장된 사용자 식별 값과 달라 새 값으로 바꿨습니다 — 진행 기록은 그대로 둡니다");
+            return UserCheck.Changed;
+        }
 
         private void SaveRecord(string key, string text)
         {

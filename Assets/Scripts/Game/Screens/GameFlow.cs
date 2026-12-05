@@ -24,7 +24,8 @@ namespace ColoringBoot.Game
         private const string NextChapterText = "다음 챕터";
         private const string ListText = "목록";
         private const string CompleteText = "그림 완성!";   // 부제가 빈 챕터만 — 완성 문구는 챕터 부제(2026-11-20 사용자)
-        private const int AndroidFrameRate = 60;     // 모바일 기본 30fps면 끌기가 끊겨 보인다. 120은 배터리 · 발열 부담 대비 얻는 것이 적다(2026-11-10)
+        private const float TossUserPollSeconds = 0.5f;   // 앱인토스 사용자 식별 값 상태를 묻는 간격(계획 2026-12-05 3단계)
+        private const int AndroidFrameRate = 60;    // 모바일 기본 30fps면 끌기가 끊겨 보인다. 120은 배터리 · 발열 부담 대비 얻는 것이 적다(2026-11-10)
         // 무한 모드 난이도(2026-10-07): 기록의 키(EndlessProgress · 퍼즐 id "Endless{키}{번호}") · 화면 이름 — _endlessPools와 같은 순서
         private static readonly string[] EndlessKeys = { "Easy", "Normal", "Hard" };
         private static readonly string[] EndlessNames = { "쉬움", "보통", "어려움" };
@@ -261,6 +262,29 @@ namespace ColoringBoot.Game
             else ShowTitle();
 
             if (qa && UrlQuery.TryGet(url, StatsQuery, out _)) ShowStats();
+            StartCoroutine(WatchTossUser());
+        }
+
+        // 앱인토스 사용자 식별 값을 받아 저장한다 — 게임은 기다리지 않는다. 끝난 상태가 나오면 묻기를 멈추고 로그를 한 번 남긴다(2026-12-05 계획 3단계)
+        private IEnumerator WatchTossUser()
+        {
+            var wait = new WaitForSecondsRealtime(TossUserPollSeconds);
+            TossUser.Status status;
+            string detail;
+            while ((status = TossUser.Poll(out detail)) == TossUser.Status.Pending) yield return wait;
+            switch (status)
+            {
+                case TossUser.Status.Succeeded:
+                    UserCheck check = _data.RememberUser(detail);
+                    Debug.Log($"[토스] 사용자 식별 값을 받았습니다({check})", this);
+                    break;
+                case TossUser.Status.OutsideToss:
+                    Debug.Log("[토스] 토스 밖이라 사용자 식별 값을 받지 않습니다", this);
+                    break;
+                default:
+                    Debug.LogError($"[토스] 사용자 식별 값을 받지 못했습니다({status}) — {detail}. 게임은 그대로 진행하고 다음 실행 때 다시 받습니다", this);
+                    break;
+            }
         }
 
         // 기록 보기(?stats) — 모든 챕터, ?lab과 함께면 그 뒤에 시험 목록도
@@ -450,7 +474,7 @@ namespace ColoringBoot.Game
 #endif
         }
 
-        // 시스템 뒤로가기 (Android, 2026-11-10) — 위에 덮인 것부터 빠져나간다. 타이틀이면 앱을 끝낸다(붓질마다 저장해 잃는 것이 없다)
+        // 시스템 뒤로가기 (Android, 2026-11-10) — 위에 덮인 것부터 빠져나간다. 타이틀이면 앱을 끝낸다(진행은 클리어 때 · 플레이 기록은 판을 떠날 때 저장해 잃는 것이 없다)
         private void HandleBack()
         {
             if (_options.gameObject.activeSelf)

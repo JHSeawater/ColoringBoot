@@ -9,6 +9,24 @@
 
 ---
 
+### 📅 [2026-12-05] 앱인토스 연동 구현 1~3단계 · 4단계에서 멈춤 — SDK PlayerPrefs 자동 층이 Unity 6.6에서 꺼진다
+* **계기 · 범위**: 승인된 계획 `Docs/plans/2026-12-05-toss-integration.md`(Full Plan, 저장 방식 A = SDK 자동 층에 맡기기) 구현. 1~3단계를 끝내고 4단계(앱인토스 빌드 PC 확인)에서 A안의 전제가 깨져 계획대로 멈춤 — 5 · 6단계는 하지 않음.
+* **1단계 — 플레이 기록 저장 시점**: `PuzzleController`에서 붓질 · 되돌리기 · 처음부터 · 힌트 요청의 `SaveStats()`를 뺌. 클리어 때는 `SaveProgress()` 바로 뒤에 `SaveStats()`(전에는 클리어 · 일반 획 공통 한 줄). 판을 열 때 · `Close` · 포커스 잃음 · 일시정지는 그대로. `GameFlow.HandleBack` 주석 고침. 확인(에디터 플레이 · `BoardQa` · 저장 키 백업 → 비움 → 복원): 바구니에서 붓질 6 · 되돌리기 2 · 처음부터 1 · 힌트 1 동안 `ColoringBoot.PlayStats` 그대로(힌트 개수 `Hints`는 바로 저장) → `OnApplicationFocus(false)`를 리플렉션으로 부르자 `Basket 1 6 2 1 1 18.6 -`로 한꺼번에 → 한 획 더 긋고 [목록] → `7`로 → 다시 열어 풀면 클리어 순간 `Progress` `Basket 5` · `PlayStats` 클리어 5로.
+* **2단계 — 최악 저장 크기 테스트** `SaveSizeTests`(새 파일): 챕터 · 따라 하기 · 시험 목록 71판 + 스케치북 3,000판 = 3,071판을 모두 열고 깬 넉넉한 최댓값(열기 999 · 둔 수 99,999 · 되돌리기 9,999 · 처음부터 999 · 힌트 999 · 99,999.9초 · 최고 99수, 식별 값 128자 가정). 값 합 215,431바이트 → base64 **287,244자 = 상한 512KB의 54.8%**(기준 70% = 367,001자 — 통과). Progress 60,003자 · PlayStats 155,201자. 참고: 기록 네 개가 모두 `.Unread` 백업을 가지면 574,308자(109.5%) — 상한을 넘는다(읽기 실패가 네 키 모두에서 난 경우뿐).
+* **3단계 — 사용자 식별 값**: `Assets/Plugins/WebGL/ColoringBootUser.jslib`(WebGL 전용 플러그인 설정 — 안전영역 jslib과 같은 meta) · `Platform/TossUser.cs`(WebGL 빌드만 jslib, 그 밖은 바로 토스 밖) · `GameFlow.Start`의 `WatchTossUser` 코루틴(0.5초마다 묻고 대기가 아니면 멈춤 · 로그 1회 — 식별 값 자체는 로그에 남기지 않음) · `SaveData.RememberUser` → `UserCheck`(First · Same · Changed — 다르면 경고 1회 · 새 값 저장 · 기록 그대로) · 키 `ColoringBoot.User`. `BoardQa.ClearSave`가 이 키도 지우게 함. jslib: 처음 물은 뒤 3초 동안 `window.AppsInToss.User.getAnonymousKey`가 안 보이면 토스 밖(브리지는 있는데 함수가 없으면 실패), 부른 뒤 10초 응답이 없으면 시간 초과, 호출은 로드당 1회 · 재시도 없음 · 늦은 응답 버림 · 예외를 밖으로 던지지 않음.
+  * EditMode: `SaveDataTests`에 처음 · 같음(저장소를 부르지 않음) · 다름(경고 1회 · 새 값 · 진행 그대로 · 다음 실행은 같음) 3개 → 전체 **574/574 통과**.
+  * WebGL 빌드(우리 템플릿) 13,330,562바이트 · 에러 0 → 127.0.0.1 PC Chrome: 안전영역 로그 3초 뒤 `[토스] 토스 밖이라…` 정보 로그 1회 · 타이틀 정상. 모의 브리지 사본(`Builds/WebGL-usermock` — `?mock=` 값으로 고름, 확인 뒤 지움 · 원래 빌드에 모의 코드 없음 확인): 성공 → `First`, 새로고침 → `Same` · 첫 화면 1.5초 뒤 생긴 브리지 → 성공(`Changed` 경고 1회) · 거부(`UNKNOWN_ERROR`) · 동기 예외(`UNSUPPORTED_APP_VERSION`) · 해시 없는 응답 → `Failed` 에러 1회(이유 포함) · 응답 없음 → 부른 지 정확히 10초 뒤 `TimedOut` 1회(그동안 타이틀 정상) · 첫 화면 5초 뒤 생긴 브리지 → 3초에 토스 밖으로 정한 뒤라 호출 0회. 모든 경우 호출은 1회 이하. 모의 사본의 안전영역 에러 로그는 모의 브리지에 `SafeAreaInsets`가 없어서(모의 쪽 사정).
+  * Android 플레이어 스크립트 컴파일(`PlayerBuildInterface.CompilePlayerScripts`, 빌드 타깃은 그대로) — `ColoringBoot.Game.dll` 포함 진단 0.
+  * 폴링이 끝난 뒤 멈추는 것은 코드로만 확인(코루틴이 대기가 아닌 상태에서 빠져나감).
+* **4단계 — 앱인토스 빌드 PC 확인에서 멈춤**: `AIT/Local Debug/Start Server` → 빌드 성공 · `[AIT 정리]` 1회 · `ProjectSettings` 변화 없음. 127.0.0.1:5173(빈 origin)에서 그대로 열자 `__AIT_PP.status()` = `backend` `platform` · **`mode` `vanilla`** · `lastError` 없음, 경고 "IDBFS 마운트가 트랩 설치보다 먼저 완료되어 이번 세션은 PlayerPrefs 영속화를 건너뜁니다" — 2026-10-11 시험 연동 때와 같은 경고.
+  * 원인(코드 대조): Unity 6000.6.2f1의 `prejs/IdbFs.js`가 `Module.preRun.push`로 IDBFS를 마운트한다. SDK `ait-playerprefs.js`는 트랩을 `preRun` 배열 **맨 뒤**로 옮겨 두고(`buildPreRunArray`) 그것이 **먼저** 돈다고 가정한다(옛 Emscripten은 `addOnPreRun`이 앞에 끼움). 이 빌드의 프레임워크는 `addOnPreRun = (cb) => onPreRuns.push(cb)` + `callRuntimeCallbacks`가 앞에서부터 `shift` → **넣은 순서대로** 돈다 → 마운트가 먼저 끝나 트랩이 매번 `trap-too-late`로 자동 층을 끈다. 토스 앱도 같은 프레임워크를 쓰므로 진행이 토스 저장소에 올라가지 않을 가능성이 크다(실기로는 확인 못 함). 계획 "위험"의 "SDK가 바뀌면 동작이 바뀜"이 아니라 Unity 쪽 Emscripten 차이.
+  * 계획과 다른 실측: PC 개발 서버는 `@apps-in-toss/devtools` 모의 브리지를 쓴다 — `Storage`는 localStorage(`__ait_storage:`), `User.getAnonymousKey`는 `mock-anon-hash-…`를 돌려줘 식별 값이 **성공(`First`)**으로 끝남(계획 기대: 실패). 브리지 `Storage` 읽기 예외도 없었다.
+  * SDK는 서버를 켤 때 기본 브라우저로 `localhost:5173`을 연다(`PortResolver.WaitForPortAndOpenBrowser`) — 그 탭이 이미 게임을 실행해 그 origin에 저장 값을 남겼다(제 탭 그룹 밖이라 닫지 못함). 측정은 origin이 다른 127.0.0.1:5173에서 했고, 끝난 뒤 그 origin의 `/idbfs` · localStorage를 지움. 흉내 저장소(`__AIT_PLAYERPREFS_STORAGE__`)는 자동 층이 꺼져 있어 넣지 않음 — 산출물 `ait-build/index.html` · `Builds/WebGL/index.html`에 모의 · 덮어쓰기 코드 없음 확인. vite(5173) · 로컬 서버(8765) 끔.
+  * 4단계에서 못 한 것: `mirrorCount`(붓질 · 클리어 때 올리기 횟수) · 새로고침 뒤 진행 유지(토스 저장소 경유) · 실제 파일 크기 비율.
+* **되돌린 것**: A안 기준으로 먼저 고친 `CLAUDE.md` §5 · `TDD.md` §5 문구 · `TDD.md` §6 흉내 저장소 절 · `IKeyValueStore` 주석은 사실과 달라져 원래대로. `TDD.md` §6에는 "WebGL 전용 코드 둘"만 남김. 빌드 부산물 `UniversalRenderPipelineGlobalSettings.asset`(줄바꿈만)은 되돌림. 에디터 저장 키 · 127.0.0.1:8765의 IndexedDB는 확인 전 값으로 복원.
+* **확인 못 한 것**: 토스 실기 전부(계획 5단계) · 자동 층이 토스 안에서 실제로 꺼지는지 · `GDD.md` · `PrivacyPolicy.md` · `DECISIONS.md` 반영(저장 방식 결정이 다시 열려 보류).
+* **해결된 이슈**: 플레이 기록이 붓질마다 저장되던 것(모든 플랫폼) · 사용자 식별 값 받기 · 최악 저장 크기의 근거. **남은 것**: 저장 방식 — 사용자 "B안으로 새 계획"(`DECISIONS.md` 2026-12-05) → 새 세션에서 `/plan`.
+
 ### 📅 [2026-12-01] 서명 키 폴더 이름 고침 — `C:/Keystores/ColoringBoot/`
 
 - 사용자가 키 폴더 이름의 오타(`Keystroes`)를 `Keystores`로 고쳤다("키스토어 경로 폴더 명을 Keystores로 제대로 고쳤다"). 키 파일 자체는 그대로(`mulbadastudio.keystore`).

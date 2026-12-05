@@ -259,8 +259,9 @@ namespace ColoringBoot.Game
                 _data.Progress.RecordClear(_stageId, _session.MoveCount);
                 _data.Stats.Cleared(_stageId, _session.MoveCount);
                 _data.SaveProgress();
+                _data.SaveStats();
             }
-            _data.SaveStats();
+            // 플레이 기록은 획마다 저장하지 않는다 — 판을 열 때 · 떠날 때 · 클리어 · 백그라운드 때만(앱인토스 저장소 호출 수, 2026-12-05)
             // 클리어 · 새로 막힘은 물결이 끝난 뒤 반응과 함께 안내 띠를 띄운다(이미 막혀 있었으면 띠는 그대로)
             bool react = _session.IsSolved || (_session.IsDead && !wasDead);
             StopAfterStroke();
@@ -353,7 +354,6 @@ namespace ColoringBoot.Game
             StopAfterStroke();
             _boardView.CancelDrag();
             _data.Stats.Undid(_stageId);
-            _data.SaveStats();
             Refresh();
         }
 
@@ -366,7 +366,6 @@ namespace ColoringBoot.Game
             _session.Restart();
             _paidHint = null;
             _data.Stats.Restarted(_stageId);
-            _data.SaveStats();
             Refresh();
         }
 
@@ -577,7 +576,6 @@ namespace ColoringBoot.Game
             _boardView.CancelDrag();
             // 횟수는 요청할 때 한 번 센다 — 탐색을 버려도(목록으로 나감) 누른 횟수다
             _data.Stats.Hinted(_stageId);
-            _data.SaveStats();
 
             _hintSearch = _session.StartHint(HintLimit);
             _hintWork.Reset();

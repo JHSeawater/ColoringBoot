@@ -393,7 +393,7 @@ public static class BoardQa
             PlayerPrefs.DeleteKey("ColoringBoot." + key);
             PlayerPrefs.DeleteKey("ColoringBoot." + key + ".Unread");
         }
-        foreach (string key in new[] { "Symbols", "Sound", "Tutorial" }) PlayerPrefs.DeleteKey("ColoringBoot." + key);
+        foreach (string key in new[] { "Symbols", "Sound", "Tutorial", "User" }) PlayerPrefs.DeleteKey("ColoringBoot." + key);
         PlayerPrefs.Save();
         return "ColoringBoot.* 저장 키 지움";
     }
