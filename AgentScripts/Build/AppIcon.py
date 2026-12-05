@@ -4,7 +4,9 @@ python AgentScripts/Build/AppIcon.py
   → Assets/Art/Icon/            APK 아이콘(Adaptive 전경 · 배경 432px — Unity 6.6의 Android 아이콘은 Adaptive뿐) — 뒤에 Setup/Phase9AndroidIcon.cs
   → Builds/Store/icon_512.png   원스토어 대표 아이콘(모서리 직각 · 그림은 가운데 396px 안 · 투명 없음 — Docs/StoreListing.md)
   → Builds/Store/graphic_1024x578.png  원스토어 그래픽 이미지
+  → Builds/Store/AppsInToss/      앱인토스 로고 600 · 썸네일 1932 × 828 · 스크린샷 636 × 1048(원스토어 720 × 1280 스크린샷에 좌우 종이색 여백)
 """
+import glob
 import math
 import os
 import sys
@@ -77,3 +79,30 @@ for letter, color in zip("컬러링붓", [RED, YELLOW, BLUE, GREEN]):
     x += draw.textlength(letter, font=title_font) + 4
 draw.text(((500 + x) / 2, 432), "붓으로 칠하는 육각 퍼즐", font=ImageFont.truetype(FONT, 78), fill=MUTED, anchor="ms")
 save(graphic, STORE, "graphic_1024x578.png")
+
+
+# 앱인토스 — 로고 600 × 600(대표 아이콘과 같은 비율 — 바퀴가 가운데 원 안) · 미니앱 홈 썸네일 1932 × 828 · 세로 스크린샷 636 × 1048
+AIT = os.path.join(STORE, "AppsInToss")
+logo = canvas(600, 600, PAPER)
+wheel(logo, 300, 300, 87)
+save(finish(logo).convert("RGB"), AIT, "logo_600.png")
+
+thumb = canvas(1932, 828, PAPER)
+wheel(thumb, 560, 414, 108)
+thumb = finish(thumb).convert("RGB")
+draw = ImageDraw.Draw(thumb)
+title_font = ImageFont.truetype(FONT, 330)
+x = 940
+for letter, color in zip("컬러링붓", [RED, YELLOW, BLUE, GREEN]):
+    draw.text((x, 410), letter, font=title_font, fill=color, stroke_width=16, stroke_fill=INK, anchor="ls")
+    x += draw.textlength(letter, font=title_font) + 6
+draw.text(((940 + x) / 2, 600), "붓으로 칠하는 육각 퍼즐", font=ImageFont.truetype(FONT, 112), fill=MUTED, anchor="ms")
+save(thumb, AIT, "thumbnail_1932x828.png")
+
+# 스크린샷 — 720 × 1280을 높이 1048로 줄이고(590px 폭) 좌우를 화면 바탕과 같은 종이색으로 채운다
+for path in sorted(glob.glob(os.path.join(STORE, "0*.png"))):
+    shot = Image.open(path).convert("RGB")
+    width = round(shot.width * 1048 / shot.height)
+    page = Image.new("RGB", (636, 1048), PAPER)
+    page.paste(shot.resize((width, 1048), Image.LANCZOS), ((636 - width) // 2, 0))
+    save(page, AIT, os.path.basename(path))
