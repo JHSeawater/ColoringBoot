@@ -4,7 +4,7 @@ python AgentScripts/Build/AppIcon.py
   → Assets/Art/Icon/            APK 아이콘(Adaptive 전경 · 배경 432px — Unity 6.6의 Android 아이콘은 Adaptive뿐) — 뒤에 Setup/Phase9AndroidIcon.cs
   → Builds/Store/icon_512.png   원스토어 대표 아이콘(모서리 직각 · 그림은 가운데 396px 안 · 투명 없음 — Docs/StoreListing.md)
   → Builds/Store/graphic_1024x578.png  원스토어 그래픽 이미지
-  → Builds/Store/AppsInToss/      앱인토스 로고 600 · 썸네일 1932 × 828 · 스크린샷 636 × 1048(원스토어 720 × 1280 스크린샷에 좌우 종이색 여백)
+  → Builds/Store/AppsInToss/      앱인토스 로고 600 · 썸네일 1932 × 828(AppsInToss/src/의 게임 화면 캡처 합성) · 스크린샷 636 × 1048(원스토어 720 × 1280 스크린샷에 좌우 종이색 여백)
 """
 import glob
 import math
@@ -87,16 +87,43 @@ logo = canvas(600, 600, PAPER)
 wheel(logo, 300, 300, 87)
 save(finish(logo).convert("RGB"), AIT, "logo_600.png")
 
-thumb = canvas(1932, 828, PAPER)
-wheel(thumb, 560, 414, 108)
-thumb = finish(thumb).convert("RGB")
-draw = ImageDraw.Draw(thumb)
-title_font = ImageFont.truetype(FONT, 330)
-x = 940
+# 썸네일 — 실제 게임 화면 캡처(에디터 플레이 · Game 뷰 1080 × 1920을 2배로 찍은 2160 × 3840, src/)를 줄여 붙인다(늘리지 않음).
+# 앱인토스 콘텐츠 제작 가이드: 플레이 화면을 보일 것 · 빈 공간을 색이나 블러로 채우지 말 것 · 글자는 로고나 짧은 문구만.
+# 가운데 = 챕터 4 "11. 꽃" 세 수 뒤 넷째 획을 끄는 중(붓 · 안내선 · 빨강 + 파랑 = 보라)과 색 섞기 범례, 오른쪽 = 챕터 4 완성 그림, 왼쪽 = 작은 로고 · 제목
+SRC = os.path.join(AIT, "src")
+PAPER_RGB = (241, 235, 220)  # 게임 화면 바탕(캡처에서 잰 값) — 이어 붙인 자리가 보이지 않게
+shot = Image.open(os.path.join(SRC, "flower3drag.png")).convert("RGB")
+picture = Image.open(os.path.join(SRC, "ch4picture.png")).convert("RGB").crop((26, 280, 2138, 2798))  # 위의 제목 글자는 뺀다
+board = shot.crop((234, 1444, 1926, 2568))
+legend = shot.crop((200, 942, 1960, 1018))
+
+
+def fit(image, height):
+    return image.resize((round(image.width * height / image.height), height), Image.LANCZOS)
+
+
+thumb = Image.new("RGB", (1932, 828), PAPER_RGB)
+picture = fit(picture, 776)
+thumb.paste(picture, (1932 - 30 - picture.width, 26))
+scale = 560 / board.height
+board = fit(board, 560)
+legend = fit(legend, round(legend.height * scale * 0.85))  # 범례는 조금 작게 — 오른쪽 그림의 고리에 닿지 않게
+middle = (380 + 1932 - 30 - picture.width) // 2
+top = (828 - (legend.height + 44 + board.height)) // 2
+thumb.paste(legend, (middle - legend.width // 2, top))
+thumb.paste(board, (middle - board.width // 2, top + legend.height + 44))
+
+logo = canvas(340, 828, PAPER_RGB)
+wheel(logo, 190, 330, 50)
+logo = finish(logo).convert("RGB")
+draw = ImageDraw.Draw(logo)
+title_font = ImageFont.truetype(FONT, 124)
+width = sum(draw.textlength(letter, font=title_font) + 3 for letter in "컬러링붓") - 3
+x = 190 - width / 2
 for letter, color in zip("컬러링붓", [RED, YELLOW, BLUE, GREEN]):
-    draw.text((x, 410), letter, font=title_font, fill=color, stroke_width=16, stroke_fill=INK, anchor="ls")
-    x += draw.textlength(letter, font=title_font) + 6
-draw.text(((940 + x) / 2, 600), "붓으로 칠하는 육각 퍼즐", font=ImageFont.truetype(FONT, 112), fill=MUTED, anchor="ms")
+    draw.text((x, 560), letter, font=title_font, fill=color, stroke_width=7, stroke_fill=INK, anchor="ls")
+    x += draw.textlength(letter, font=title_font) + 3
+thumb.paste(logo, (0, 0))
 save(thumb, AIT, "thumbnail_1932x828.png")
 
 # 스크린샷 — 720 × 1280을 높이 1048로 줄이고(590px 폭) 좌우를 화면 바탕과 같은 종이색으로 채운다
