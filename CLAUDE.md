@@ -148,7 +148,7 @@ for cell in 줄의 칸들 (고른 방향의 반대편 끝 → 고른 방향 끝)
 * 스테이지 파일 이름은 진행 기록의 키다 — 챕터 · 따라 하기 · 시험 목록 모두에서 겹치면 안 되고(`ContentRegressionTests`가 막는다), 이름을 바꾸면 옛 진행 기록과 끊긴다.
 
 **플랫폼 서비스** (세부는 `Docs/TDD.md` §5)
-* 저장은 `PlayerPrefs`를 직접 부르지 않고 `IKeyValueStore` 뒤에 둔다(앱인토스에서 네이티브 저장소로 교체). 광고는 `IAdService` 자리만. 사운드 켜고 끄기와 백그라운드 전환 시 정지는 구조에 넣는다.
+* 저장은 `PlayerPrefs`를 직접 부르지 않고 `IKeyValueStore` 뒤에 둔다(앱인토스 빌드는 `TossStore` — 토스 `Storage`, 그 밖은 `PlayerPrefsStore`. 새 저장 키는 `SaveData.Keys`에 더한다). 광고는 `IAdService` 자리만. 사운드 켜고 끄기와 백그라운드 전환 시 정지는 구조에 넣는다.
 * 저장 형식은 머리줄 버전(`progress 1` · `stats 2` · `endless 1` · `hints 1`)으로 시작한다. 형식을 바꾸면 옛 형식 읽기를 남기고 테스트한다(Full Plan).
 * QA 주소 쿼리(`?stage=` · `?stats` · `?reset` · `?palette=` · `?lab` · `?unlock`)는 테스트 주소에서만 켜진다(`UrlQuery.IsQaHost`).
 

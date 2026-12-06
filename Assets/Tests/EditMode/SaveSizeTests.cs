@@ -8,7 +8,9 @@ namespace ColoringBoot.Core.Tests
 {
     // 최악 저장 크기 (Docs/plans/2026-12-05-toss-integration.md 2단계) — 앱인토스 SDK PlayerPrefs 자동 층은 PlayerPrefs 파일 전체를 base64로 올리고,
     // 512KB(글자 수)를 넘으면 그 뒤 모든 저장을 올리지 않는다(ait-playerprefs.js MAX_MANIFEST_CHARS). 모든 판 · 무한 모드 3,000판을 열고 깬 기록의
-    // 저장 값 합을 base64로 늘린 길이가 상한의 70% 안이어야 한다(사용자 결정 2026-12-05). 값 문자열만 잰다 — 실제 파일(키 이름 · 형식 머리)과의 비율은 빌드에서 잰다(4단계)
+    // 저장 값 합을 base64로 늘린 길이가 상한의 70% 안이어야 한다(사용자 결정 2026-12-05). 값 문자열만 잰다 — 실제 파일(키 이름 · 형식 머리)과의 비율은 빌드에서 잰다(4단계).
+    // B안(Docs/plans/2026-12-05-toss-storage.md — TossStore가 토스 Storage에 키마다 따로 씀, 자동 층 끔)에서는 이 전체 상한이 적용되지 않는다.
+    // 자동 층을 다시 쓸 때를 위해 기준은 그대로 둔다. B안의 위험은 키 하나의 크기(문서에 상한 없음 — 최악 PlayStats 값이 이 테스트 로그에 나옴)
     public class SaveSizeTests
     {
         private const int UploadLimitChars = 512 * 1024;

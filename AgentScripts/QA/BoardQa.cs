@@ -352,7 +352,7 @@ public static class BoardQa
     public static string HintStatus() =>
         $"탐색 중 {Searching()} · 힌트 횟수 {(Session() == null ? "(판 없음)" : HintCount().ToString())} · [{Locks()}] · 프레임 {Time.frameCount} · {Flow()}";
 
-    // 힌트 개수 QA (2026-11-25, Docs/plans/2026-11-25-hint-stock.md) — SaveData는 GameFlow.Awake에서 한 번만 읽는다:
+    // 힌트 개수 QA (2026-11-25, Docs/plans/2026-11-25-hint-stock.md) — SaveData는 GameFlow.Start에서 한 번만 읽는다:
     // 판을 열 때의 상태는 editor_play 전에 HintSeed로 PlayerPrefs에 쓰고, 플레이 중 충전은 HintPull로 메모리의 충전 시각을 당긴다
     private const string HintsKey = "ColoringBoot.Hints";
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ColoringBoot.Core;
 using UnityEngine;
@@ -27,6 +28,15 @@ namespace ColoringBoot.Game
         private const string On = "1";
         private const string Off = "0";
         private static readonly string[] RecordKeys = { ProgressKey, StatsKey, EndlessKey, HintsKey };   // 읽기 상태 · 백업 · ?reset 대상
+
+        // 이 클래스가 읽고 쓰는 키 전부 — 앱인토스 TossStore가 시작할 때 미리 읽는다(Docs/plans/2026-12-05-toss-storage.md).
+        // 새 키를 더하면 여기에도 더한다(SaveDataTests가 빠짐을 막는다). 배열로 캐스팅해 바꾸지 못하게 읽기 전용으로 감싼다(jslib 사본과 TossStore._keys가 어긋나지 않게)
+        public static readonly IReadOnlyList<string> Keys = Array.AsReadOnly(new[]
+        {
+            ProgressKey, StatsKey, EndlessKey, HintsKey,
+            ProgressKey + UnreadSuffix, StatsKey + UnreadSuffix, EndlessKey + UnreadSuffix, HintsKey + UnreadSuffix,
+            SymbolsKey, SoundKey, TutorialKey, UserKey,
+        });
 
         private delegate T Parse<T>(string text, out RecordReadStatus status);
 

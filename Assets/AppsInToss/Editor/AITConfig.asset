@@ -57,7 +57,7 @@ MonoBehaviour:
   webAssemblyArithmeticExceptions: -1
   enableBuildOptimizationCheck: 0
   firstInteractiveLog: -1
-  playerPrefsPersistence: -1
+  playerPrefsPersistence: 0
   keyboardMode: 0
   permissionConfig:
     clipboardRead: 0

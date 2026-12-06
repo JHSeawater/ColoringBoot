@@ -9,6 +9,19 @@
 
 ---
 
+### 📅 [2026-12-06] 앱인토스 저장 B안 구현 1~5단계 — 토스 Storage에 직접 쓰기(TossStore) · PC 확인
+
+- 계획: `Docs/plans/2026-12-05-toss-storage.md`(검수 2라운드 · 사용자 승인). 6단계 토스 실기는 콘솔 등록 뒤(사용자).
+- **1단계 키 목록**: `SaveData.Keys`(12개 — 기록 4 · `.Unread` 백업 4 · 기호 · 소리 · 따라 하기 · 사용자 식별 값). 테스트 둘: 모든 읽기 · 쓰기 · 지우기 경로가 만지는 키 = 목록(`MemoryStore.Touched`) · `const` 키 상수 + 백업 = 목록(리플렉션). SaveDataTests 23/23.
+- **2단계 저장소**: `ColoringBootStore.jslib`(새 파일 — 상태 0 대기 · 1 준비 · 2 앱인토스 아님 · 3 실패 · 4 시간 초과) + `TossStore`(`IKeyValueStore`). 앱인토스 빌드 표지는 `window.__AIT_PLAYERPREFS`(AITTemplate만 선언). 시작할 때 12키를 `getItem`으로 한 번 읽어 JS 사본에 두고, 쓰기는 사본을 바꾼 뒤 키마다 하나씩 보낸다(보내는 중이면 마지막 값만 대기 · 다시 보내지 않음). 읽기가 하나라도 실패하면(브리지 없음 3초 · 응답 없음 3초 · 거부 · 예외 · 문자열 아닌 값) 사본을 비우고 이번 실행 동안 보내지 않는다. 쓰기 실패 · 응답 없음(10초)은 키마다 로드당 한 번 에러 로그(C#이 1초마다 가져감). 목록 밖 키는 에러 로그 · 읽기 null · 쓰지 않음. 에디터 · WebGL · Android 플레이어 스크립트 컴파일 에러 0.
+- **3단계 시작 순서**: `GameFlow.Start`를 코루틴으로 — `TossStore.Begin` → 대기면 타이틀을 끄고 0.1초마다 확인 → 저장소 결정(`OpenStore`) → `?reset` → `SaveData` → 원래 순서. 앱인토스가 아니면 한 번도 기다리지 않아 Android · Pages는 첫 프레임 순서 그대로. 사용자 식별 값 감시는 저장소가 정해진 뒤 시작하고, 식별 값이 왔는데 `TossStore`가 아니면 에러 로그 한 번(요구 9). SDK 자동 층 끔(`AITConfig.asset` `playerPrefsPersistence` -1 → 0, 승인됨). EditMode 576/576 · `QaScene` 통과 · 에디터 플레이 첫 프레임 타이틀 켜짐 · `BoardQa`로 클리어 기록 저장(에디터 저장 키는 스냅샷으로 되돌림).
+- **4단계 우리 템플릿 WebGL**(13,337,745바이트, +7,183 · 에러 0 · 경고 7): 원본 빌드는 타이틀이 바로 뜨고 "[토스] 토스 밖" · PlayerPrefs(IndexedDB)에 그대로 저장 · 에러 0. 모의 브리지 사본(`Builds/WebGL-storemock`, 확인 뒤 지움)으로 12경우 — ① ② 정상(첫 get 뒤 0.108초에 준비 · 새로고침에도 유지 · 식별 값 First → Same) · ③ ④ 거부 · 예외(에러 한 번 · 빈 기록 · 쓰기 0) · ⑤ 응답 없음(대기 중 타이틀 꺼짐 · 3.03초 TimedOut · 늦은 응답 12개 무시) · ⑥ 브리지 1.56초 늦게(정상) · ⑦ 브리지 없음(3초 실패 · get · set 0) · ⑧ 쓰기 거부(키마다 에러 한 번 · 다음 저장이 다시 보냄) · ⑨ 느린 쓰기(순서 유지 · 마지막 값) · ⑩ 붓질 10 · 되돌리기 10은 set 0, 클리어는 2키 · ⑪ 쓰기 멈춤(약 10.6초에 에러 한 번 · 그 키만 멈추고 다른 키는 감) · ⑫ 표지 없음(PlayerPrefs · 요구 9 에러 한 번). 모두 기대대로.
+- **5단계 `AIT/Local Debug` 빌드**: 로그 "PlayerPrefs 영속화: False (명시)" · `[AIT 정리]` 한 번 · `ProjectSettings` 변화 없음. 127.0.0.1:5173에서 `__AIT_PP` mode `disabled` · 키가 `__ait_storage:ColoringBoot.*`로 들어감(머리줄 `progress 1` · `stats 2`) · 힌트 · 소리 끔 저장 → IndexedDB `/idbfs`를 지우고 새로고침해도 스케치북 버튼 · "힌트 2" · "소리: 끔" 유지 · 식별 값 Same. 미리 읽기로 늘어난 시간 약 0.15초 · 0.10초(두 번, rAF 약 390으로 탭이 앞에 있을 때). 콘솔 에러 0. 끝나고 localStorage · `/idbfs` 비움 · vite 서버(메뉴에 Stop 없음) 프로세스 종료.
+- **해결된 이슈**: ① `SourceRuleTests` 금지 패턴 — 로그 문구의 "PlayerPrefs(" 가 걸림 → 문구를 `PlayerPrefsStore(웹뷰 IndexedDB)`로(테스트는 그대로). ② 쓰기 응답 없음 로그에 "다음 저장 때 다시 보냅니다"가 붙던 것 → C# 꼬리는 "게임은 그대로 진행합니다", 다시 보낸다는 말은 jslib 실패 문구로(4단계 빌드는 고치기 전, 5단계 빌드는 고친 뒤). ③ 원본 빌드 IndexedDB 복원 때 `timestamp`가 문자열로 들어감 → `Date` · `Uint8Array`로 다시 씀. ④ 빌드마다 URP 전역 설정 에셋이 바뀌는 부산물 → `git checkout`.
+- **코드 리뷰(`/code-review`, Nit 3) 처리**: ① 테스트 `TossStore_UnknownKey_IsBlockedWithError` 추가 — 목록 밖 키는 읽기 null · 쓰기 · 지우기에서 예외 없음 · 호출마다 에러 로그 한 번(가드가 WebGL 분기 앞이라 에디터에서 확인됨). ② `SaveData.Keys`를 `Array.AsReadOnly`로 감쌈(배열로 캐스팅해 바꾸지 못하게). ③ 순수 클래스 로그의 컨텍스트 — 코드는 두고 `.claude/rules/game-code.md` 로깅 규칙에 예외를 적음(`SaveData`도 이미 `[저장]` 접두어만 씀). SaveDataTests 24/24 · EditMode 577/577.
+- **문서**: CLAUDE.md §5 저장 줄 · `TDD.md` §5(앱인토스 저장) · §6(jslib 셋 · PC 확인 방법) · `DECISIONS.md` 2026-12-05 상태 · AI가 정한 것 · `BuildHistory.md` · `Task.md` 9.4 · AgentScripts README · `BoardQa.cs` 주석 · 앞 계획 끝에 연결 줄.
+- **확인 못 한 것**: 토스 앱 실기(실제 네이티브 지연 · 재설치 · 기기 바꿈 때 동기화 여부) · 키 하나의 크기 상한(문서에 없음) · ⑤ 늦은 응답이 사본에 들어가지 않는 것은 코드로만(`Module`이 전역이 아니라 브라우저에서 사본을 못 봄) · `PrivacyPolicy.md` 앱인토스 판(초안 승인 대기).
+
 ### 📅 [2026-12-06] 앱인토스 사업자 등록 요건 확인 — 첫 출시는 필요 없음
 
 - 계기: 사용자가 다른 곳에서 받은 답("사업자등록 없이 출시 가능 · 토스 로그인은 사업자 필요 · `getUserKeyForGame`이 토스 로그인인지 확인할 것")을 전달 → 출처 문서와 코드로 대조.

@@ -25,6 +25,8 @@ namespace ColoringBoot.Game
         private const string ListText = "목록";
         private const string CompleteText = "그림 완성!";   // 부제가 빈 챕터만 — 완성 문구는 챕터 부제(2026-11-20 사용자)
         private const float TossUserPollSeconds = 0.5f;   // 앱인토스 사용자 식별 값 상태를 묻는 간격(계획 2026-12-05 3단계)
+        private const float StorePollSeconds = 0.1f;      // 토스 Storage 미리 읽기 상태를 묻는 간격 — 첫 화면을 여는 시간에 더해진다(계획 2026-12-05-toss-storage)
+        private const float StoreErrorPollSeconds = 1f;   // 토스 Storage 쓰기 에러를 묻는 간격
         private const int AndroidFrameRate = 60;    // 모바일 기본 30fps면 끌기가 끊겨 보인다. 120은 배터리 · 발열 부담 대비 얻는 것이 적다(2026-11-10)
         // 무한 모드 난이도(2026-10-07): 기록의 키(EndlessProgress · 퍼즐 id "Endless{키}{번호}") · 화면 이름 — _endlessPools와 같은 순서
         private static readonly string[] EndlessKeys = { "Easy", "Normal", "Hard" };
@@ -72,7 +74,8 @@ namespace ColoringBoot.Game
         [SerializeField] private Button _skipButton;           // 보드 위쪽 가운데 — 무한 모드에서만
         [SerializeField] private SkipConfirmView _skipConfirm; // 건너뛰기 확인 창 — 안 풀린 판을 건너뛰면 힌트 1개를 쓴다(2026-11-25)
 
-        private SaveData _data;
+        private SaveData _data;              // Start에서 저장소가 준비된 뒤에 만든다
+        private TossStore _tossStore;        // 앱인토스 빌드의 저장소(그 밖에는 null)
         private IAdService _ads;
         private Chapter[] _chapterList;      // 이번 실행의 챕터 — _chapters
         private string[][] _chapterStages;   // 챕터마다 스테이지 파일 이름(챕터 해금 · 지금 챕터 계산)
@@ -98,15 +101,6 @@ namespace ColoringBoot.Game
 #if UNITY_ANDROID
             Application.targetFrameRate = AndroidFrameRate;
 #endif
-            var store = new PlayerPrefsStore();
-            // ?reset은 읽기 전에 — 읽은 뒤 지우면 곧 지울 값에 경고 · 백업이 먼저 생긴다. QA 주소 기능은 테스트 주소에서만 (2026-10-07, UrlQuery.IsQaHost)
-            string url = Application.absoluteURL;
-            if (UrlQuery.IsQaHost(url) && UrlQuery.TryGet(url, ResetQuery, out _))
-            {
-                SaveData.ClearRecords(store);
-                Debug.Log("주소에 ?reset — 진행 · 플레이 기록을 지웠습니다", this);
-            }
-            _data = new SaveData(store);
             _ads = new NoAdService();
             SetChapters(_chapters);
             UseChapter(0);
@@ -233,11 +227,30 @@ namespace ColoringBoot.Game
             _nextLabel.text = NextText;
         }
 
-        // 모든 Awake · OnEnable 뒤에 첫 화면을 연다
-        private void Start()
+        // 모든 Awake · OnEnable 뒤에 저장소를 열고 첫 화면을 연다. 앱인토스 빌드가 아니면 한 번도 기다리지 않는다(같은 프레임 — 지금 순서 그대로).
+        // 앱인토스 빌드는 토스 Storage에서 미리 읽기가 끝날 때까지 타이틀을 끄고 기다린다(Docs/plans/2026-12-05-toss-storage.md)
+        private IEnumerator Start()
         {
+            TossStore.Status storeStatus = TossStore.Begin(SaveData.Keys);
+            string storeDetail = null;
+            if (storeStatus == TossStore.Status.Pending)
+            {
+                _titleScreen.SetActive(false);   // 기다리는 동안 [시작]을 누를 수 없게 — 빈 배경(사용자 결정 2026-12-06)
+                var wait = new WaitForSecondsRealtime(StorePollSeconds);
+                while ((storeStatus = TossStore.Poll(out storeDetail)) == TossStore.Status.Pending) yield return wait;
+            }
+            IKeyValueStore store = OpenStore(storeStatus, storeDetail);
+
             string url = Application.absoluteURL;
-            // QA 주소 기능(?palette= · ?unlock · ?lab · ?stage= · ?stats — ?reset은 Awake)은 테스트 주소에서만 (2026-10-07, UrlQuery.IsQaHost)
+            // ?reset은 읽기 전에 — 읽은 뒤 지우면 곧 지울 값에 경고 · 백업이 먼저 생긴다. QA 주소 기능은 테스트 주소에서만 (2026-10-07, UrlQuery.IsQaHost)
+            if (UrlQuery.IsQaHost(url) && UrlQuery.TryGet(url, ResetQuery, out _))
+            {
+                SaveData.ClearRecords(store);
+                Debug.Log("주소에 ?reset — 진행 · 플레이 기록을 지웠습니다", this);
+            }
+            _data = new SaveData(store);
+
+            // QA 주소 기능(?palette= · ?unlock · ?lab · ?stage= · ?stats — ?reset은 위)은 테스트 주소에서만 (2026-10-07, UrlQuery.IsQaHost)
             bool qa = UrlQuery.IsQaHost(url);
             ApplySettings();
             if (qa && UrlQuery.TryGet(url, PaletteQuery, out string palette) && palette.Length > 0)
@@ -262,7 +275,38 @@ namespace ColoringBoot.Game
             else ShowTitle();
 
             if (qa && UrlQuery.TryGet(url, StatsQuery, out _)) ShowStats();
+            if (storeStatus == TossStore.Status.Ready) StartCoroutine(WatchStoreErrors());
             StartCoroutine(WatchTossUser());
+        }
+
+        // 미리 읽기 결과로 저장소를 고른다 — 준비됨: 토스 Storage · 앱인토스 빌드 아님: PlayerPrefs(지금 그대로).
+        // 실패 · 시간 초과: 빈 사본의 TossStore(jslib이 쓰기를 보내지 않음) — 남은 원본을 빈 기록으로 덮지 않는다. 그 실행의 진행은 남지 않는다(사용자 결정 2026-12-06)
+        private IKeyValueStore OpenStore(TossStore.Status status, string detail)
+        {
+            switch (status)
+            {
+                case TossStore.Status.NotToss:
+                    return new PlayerPrefsStore();
+                case TossStore.Status.Ready:
+                    Debug.Log("[저장] 토스 Storage에서 기록을 읽었습니다", this);
+                    break;
+                default:
+                    Debug.LogError($"[저장] 토스 Storage에서 기록을 읽지 못했습니다({status}) — {detail}. 빈 기록으로 시작하고 이번 실행 동안 저장하지 않습니다", this);
+                    break;
+            }
+            _tossStore = new TossStore(SaveData.Keys);
+            return _tossStore;
+        }
+
+        // 토스 Storage 쓰기 실패 · 응답 없음을 가끔 물어 로그로 남긴다(키마다 로드당 한 번 — jslib이 모아 둠). 게임은 그대로 진행한다
+        private IEnumerator WatchStoreErrors()
+        {
+            var wait = new WaitForSecondsRealtime(StoreErrorPollSeconds);
+            while (true)
+            {
+                yield return wait;
+                _tossStore.PollWriteErrors();
+            }
         }
 
         // 앱인토스 사용자 식별 값을 받아 저장한다 — 게임은 기다리지 않는다. 끝난 상태가 나오면 묻기를 멈추고 로그를 한 번 남긴다(2026-12-05 계획 3단계)
@@ -277,6 +321,9 @@ namespace ColoringBoot.Game
                 case TossUser.Status.Succeeded:
                     UserCheck check = _data.RememberUser(detail);
                     Debug.Log($"[토스] 사용자 식별 값을 받았습니다({check})", this);
+                    // 토스 안인데 토스 Storage를 쓰지 않음 — 앱인토스 템플릿 표지가 없어져(SDK 변경) PlayerPrefs로 도는 경우를 드러낸다(계획 요구사항 9)
+                    if (_tossStore == null)
+                        Debug.LogError("[저장] 토스 안인데 토스 Storage를 쓰지 않습니다 — 앱인토스 빌드 표지(window.__AIT_PLAYERPREFS)가 없어 PlayerPrefsStore(웹뷰 IndexedDB)에 저장합니다", this);
                     break;
                 case TossUser.Status.OutsideToss:
                     Debug.Log("[토스] 토스 밖이라 사용자 식별 값을 받지 않습니다", this);

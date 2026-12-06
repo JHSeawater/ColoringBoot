@@ -17,7 +17,7 @@ paths:
 * **컴포넌트 캐싱**: `GetComponent<T>()` · `Find` 계열은 `Awake()` / `Start()`에서만. 태그 비교는 `CompareTag("Tag")`.
 * **캡슐화**: 인스펙터 노출 필드는 `[SerializeField] private`. 매직 넘버/스트링 하드코딩 금지(`const` 또는 필드).
 * **튜닝 값**: 애니메이션 속도 · 색 팔레트처럼 자주 바꾸는 값은 `ScriptableObject`로 분리한다(`UiTheme` · `MotionSettings` · 팔레트). 스테이지 데이터는 JSON TextAsset + `StageCatalog`(`Docs/TDD.md` §4).
-* **로깅**: `Debug.LogWarning("Msg", this)`처럼 컨텍스트를 포함한다.
+* **로깅**: `Debug.LogWarning("Msg", this)`처럼 컨텍스트를 포함한다. MonoBehaviour가 아닌 클래스(`SaveData` · `TossStore`)는 넘길 컨텍스트가 없으므로 `[저장]`처럼 영역 접두어로 대신한다.
 * **Unity 6 API**: Obsolete API(`FindObjectOfType` 등)는 쓰지 않는다 → `FindFirstObjectByType` / `FindAnyObjectByType`.
 * **스타일**: 식별자는 영어, 주석은 한국어, private 필드는 `_camelCase`. 기존 코드 스타일을 따른다.
 

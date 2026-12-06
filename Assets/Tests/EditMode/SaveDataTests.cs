@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using ColoringBoot.Game;
 using NUnit.Framework;
@@ -23,14 +25,24 @@ namespace ColoringBoot.Core.Tests
         private sealed class MemoryStore : IKeyValueStore
         {
             public readonly Dictionary<string, string> Values = new Dictionary<string, string>();
-            public string Load(string key) => Values.TryGetValue(key, out string value) ? value : null;
+            public readonly HashSet<string> Touched = new HashSet<string>();   // Load · Save · Delete한 키
+            public string Load(string key)
+            {
+                Touched.Add(key);
+                return Values.TryGetValue(key, out string value) ? value : null;
+            }
             public int Saves;   // Save를 부른 횟수
             public void Save(string key, string value)
             {
+                Touched.Add(key);
                 Saves++;
                 Values[key] = value;
             }
-            public void Delete(string key) => Values.Remove(key);
+            public void Delete(string key)
+            {
+                Touched.Add(key);
+                Values.Remove(key);
+            }
         }
 
         // 그 키의 경고 1회를 기대한다 — 더 나오거나 다른 로그가 섞이면 NoUnexpectedReceived가 실패시킨다
@@ -276,6 +288,65 @@ namespace ColoringBoot.Core.Tests
             LogAssert.NoUnexpectedReceived();
 
             Assert.AreEqual(UserCheck.Same, new SaveData(store).RememberUser("hashB"), "다음 실행은 같음");
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        // 키 목록(SaveData.Keys) — 앱인토스 TossStore는 이 목록만 미리 읽고, 목록 밖 키는 에러로 읽기 · 쓰기를 막는다(Docs/plans/2026-12-05-toss-storage.md 1단계).
+        // 에디터는 PlayerPrefsStore라 빠진 키가 토스 빌드에서만 드러나므로 여기서 막는다 — 모든 경로를 돌며 건드린 키가 목록과 같은지
+        [Test]
+        public void Keys_CoverEveryKeyTouchedByAllPaths()
+        {
+            var store = new MemoryStore();
+            foreach (string key in RecordKeys)
+            {
+                store.Values[key] = "garbage";   // 깨진 값 — 백업 키 경로
+                ExpectWarning(key);
+            }
+            var data = new SaveData(store);
+            foreach (string key in RecordKeys) Save(data, key);
+            data.Symbols = true;
+            data.Sound = false;
+            data.TutorialSeen = true;
+            data.RememberUser("hashA");
+            SaveData.ClearRecords(store);
+            LogAssert.NoUnexpectedReceived();
+
+            CollectionAssert.IsSubsetOf(store.Touched, SaveData.Keys, "목록 밖 키를 건드림");
+            CollectionAssert.AreEquivalent(SaveData.Keys, store.Touched, "쓰지 않는 키가 목록에 있음");
+        }
+
+        // 키 상수 대조 — 경로 테스트는 넣은 경로만 잡으므로, 새 Save*를 더하고 위 테스트를 잊어도 여기서 실패한다
+        [Test]
+        public void Keys_MatchKeyConstantsAndBackups()
+        {
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+            var constants = typeof(SaveData).GetFields(flags)
+                .Where(f => f.IsLiteral && f.FieldType == typeof(string) && f.Name.EndsWith("Key"))
+                .Select(f => (string)f.GetRawConstantValue())
+                .ToList();
+            var recordKeys = (string[])typeof(SaveData).GetField("RecordKeys", flags).GetValue(null);
+            Assert.That(constants.Count, Is.GreaterThan(0), "키 상수를 찾지 못함");
+            var expected = constants.Concat(recordKeys.Select(k => k + Backup)).ToList();
+
+            CollectionAssert.AllItemsAreUnique(SaveData.Keys);
+            CollectionAssert.AreEquivalent(expected, SaveData.Keys);
+        }
+
+        // TossStore의 목록 밖 키 가드 — 읽기는 null, 쓰기 · 지우기는 보내지 않고 호출마다 에러 로그(읽지 않은 원본을 덮지 않게).
+        // 가드는 WebGL 분기 앞에서 돌아 에디터에서도 확인된다 — 목록 밖 키가 jslib 쪽으로 넘어가면 에디터 분기의 NotSupportedException이 나서 실패한다
+        [Test]
+        public void TossStore_UnknownKey_IsBlockedWithError()
+        {
+            const string unknownKey = "ColoringBoot.NotInKeys";
+            var store = new TossStore(SaveData.Keys);
+            var error = new Regex(@"^\[저장\] " + Regex.Escape(unknownKey) + ": 미리 읽지 않은 키");
+
+            LogAssert.Expect(LogType.Error, error);
+            Assert.IsNull(store.Load(unknownKey));
+            LogAssert.Expect(LogType.Error, error);
+            Assert.DoesNotThrow(() => store.Save(unknownKey, "1"));
+            LogAssert.Expect(LogType.Error, error);
+            Assert.DoesNotThrow(() => store.Delete(unknownKey));
             LogAssert.NoUnexpectedReceived();
         }
     }
