@@ -36,7 +36,7 @@ namespace ColoringBoot.Game
         public void BrushSelected(HexDirection dir)
         {
             if (!_interactable || _board == null) return;
-            // 손가락 표시(따라 하기 · 힌트) 중이면 그 칸을 고른다 — 따라 하기는 손가락 칸에서 시작한 획만 받는다(2026-11-13 리뷰 4)
+            // 손가락 표시(따라 하기 · 힌트) 중이면 그 칸을 고른다 — 따라 하기는 손가락이 가리킨 줄의 획만 받는다(2026-11-13 리뷰 4 · 2026-12-11 줄로 넓힘)
             if (_selected < 0) Select(_guideRoutine != null ? _guideCell : 0);
             else if (_board.LineLength(_selected, dir) > 1) OnDirectionClicked(dir);
         }

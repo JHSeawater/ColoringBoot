@@ -40,7 +40,7 @@ namespace ColoringBoot.Game
         private const string HintNotFound = "힌트를 찾지 못했어요";
         private const string HintText = "힌트";    // 힌트 버튼 글자(따라 하기 — 개수 없이)
         private const int MinuteSeconds = 60;
-        private const string WrongCellText = "손가락이 있는 칸에서 끌어 주세요";
+        private const string WrongStrokeText = "손가락을 따라 끌어 주세요";
         private const float GoalPulseScale = 0.12f;   // 따라 하기 1 클리어: 목표 그림이 커졌다 작아지는 정도 · 한 번 걸리는 초
         private const float GoalPulseCycle = 1f;
         private const float LessonStrokeSlow = 3f;    // 따라 하기(정해진 획)의 붓질 연출은 이 배수로 천천히 — 붓이 줄 끝에서 출발해 지나가는 것이 보이게(2026-11-30)
@@ -238,12 +238,12 @@ namespace ColoringBoot.Game
         private void OnBrushRequested(int cell, HexDirection dir)
         {
             if (_session == null || _session.IsSolved || _hintSearch != null) return;
-            // 따라 하기: 손가락이 가리킨 칸 · 방향만 긋는다(혼자 풀기 레슨은 아무 획이나). 아니면 안내를 다시 보인다
-            if (_lesson >= 0 && !TutorialLessons.IsFree(_lesson) && !LessonAllows(cell, dir, out bool guideCell))
+            // 따라 하기: 손가락이 가리킨 줄 · 방향만 긋는다(혼자 풀기 레슨은 아무 획이나). 아니면 안내를 다시 보인다
+            if (_lesson >= 0 && !TutorialLessons.IsFree(_lesson) && !LessonAllows(cell, dir, out bool hasGuide))
             {
-                // 같은 줄 다른 칸에서 끌면 미리보기는 같아 보이니, 왜 받지 않았는지 알린다(2026-11-13 리뷰 1). 방향만 틀리면 원래 안내 문구가 방향을 말해 준다
+                // 받지 않은 획은 줄이 다르든 방향만 어긋났든 알린다 — 말없이 무시하면 고장으로 보인다(2026-12-11 앱인토스 제보)
                 ShowLessonGuide();
-                if (!guideCell) ShowGuideText(WrongCellText);
+                if (hasGuide) ShowGuideText(WrongStrokeText);
                 return;
             }
             int count = _session.Trace(cell, dir, _path, _pathBrushes);
@@ -434,14 +434,15 @@ namespace ColoringBoot.Game
             ShowGuideText(guide.Caption);
         }
 
-        // 손가락이 가리킨 칸 · 방향인가 — 결과는 같은 줄 어느 칸이든 같지만, "가운데에서 끌어도 줄 끝부터"를 직접 겪도록 그 칸에서 시작한 획만 받는다(2026-11-13)
-        // guideCell: 손가락 칸에서 시작했는가(안내가 없으면 true — 따로 알릴 것이 없다)
-        private bool LessonAllows(int cell, HexDirection dir, out bool guideCell)
+        // 손가락이 가리킨 획과 결과가 같은 획인가 — 같은 줄 · 같은 방향이면 어느 칸에서 시작해도 받는다.
+        // 손가락 칸에서 시작한 획만 받던 것(2026-11-13)을 풀었다: 너무 빡빡하고, 줄이 끝에서 끝까지 간다는 것만 전하면 된다(2026-12-11 사용자, DECISIONS.md)
+        // hasGuide: 지금 그을 획이 있는가(없으면 따로 알릴 것이 없다)
+        private bool LessonAllows(int cell, HexDirection dir, out bool hasGuide)
         {
-            guideCell = true;
+            hasGuide = false;
             if (_session.IsDead || !TutorialLessons.TryGetGuide(_lesson, _session.MoveCount, _trapDone, out TutorialLessons.Guide guide)) return false;
-            guideCell = _session.Board.CoordOf(cell).Equals(guide.Cell);
-            return guideCell && dir == guide.Direction;
+            hasGuide = true;
+            return dir == guide.Direction && _session.Board.CoordOf(cell).LineKey(dir) == guide.Cell.LineKey(dir);
         }
 
         // 힌트 버튼 (GDD §6, 2026-11-25) — 최대 3개 · 30분마다 1개(HintStock). 0개면 탐색하지 않고 남은 시간을 안내한다(막다른 길도 알려 주지 않음).
