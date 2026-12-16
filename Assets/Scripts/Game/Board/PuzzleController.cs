@@ -49,6 +49,7 @@ namespace ColoringBoot.Game
 
         private int _lesson = -1;    // 따라 하기 레슨(-1 = 아님) — TutorialLessons
         private bool _trapDone;      // 레슨의 일부러 막혀 보기를 마쳤는가
+        private bool _rejectLogged;  // 이번에 연 판에서 받지 않은 획을 기록했는가(cb_lesson_reject — 판마다 한 번)
         private SaveData _data;
         private string _stageId;   // 스테이지 파일 이름 — 기록의 키
         private PuzzleSession _session;
@@ -111,6 +112,7 @@ namespace ColoringBoot.Game
             FirstClear = false;
             _lesson = -1;
             _trapDone = false;
+            _rejectLogged = false;
             _paidHint = null;
             StopAfterStroke();
             StopHintSearch();
@@ -244,6 +246,11 @@ namespace ColoringBoot.Game
                 // 받지 않은 획은 줄이 다르든 방향만 어긋났든 알린다 — 말없이 무시하면 고장으로 보인다(2026-12-11 앱인토스 제보)
                 ShowLessonGuide();
                 if (hasGuide) ShowGuideText(WrongStrokeText);
+                if (!_rejectLogged)
+                {
+                    _rejectLogged = true;
+                    TossLog.Event("cb_lesson_reject", "lesson", (_lesson + 1).ToString());
+                }
                 return;
             }
             int count = _session.Trace(cell, dir, _path, _pathBrushes);
@@ -260,7 +267,9 @@ namespace ColoringBoot.Game
                 _data.Stats.Cleared(_stageId, _session.MoveCount);
                 _data.SaveProgress();
                 _data.SaveStats();
+                TossLog.Event("cb_clear", "stage", _stageId, "moves", _session.MoveCount.ToString());
             }
+            else if (_session.IsDead && !wasDead) TossLog.Event("cb_stuck", "stage", _stageId);
             // 플레이 기록은 획마다 저장하지 않는다 — 판을 열 때 · 떠날 때 · 클리어 · 백그라운드 때만(앱인토스 저장소 호출 수, 2026-12-05)
             // 클리어 · 새로 막힘은 물결이 끝난 뒤 반응과 함께 안내 띠를 띄운다(이미 막혀 있었으면 띠는 그대로)
             bool react = _session.IsSolved || (_session.IsDead && !wasDead);

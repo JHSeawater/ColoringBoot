@@ -9,6 +9,13 @@
 
 ---
 
+### 📅 [2026-12-16] 앱인토스 이벤트 기록 — 첫 30초 이탈 지점(클라우드 세션, PR)
+
+- 결정: `DECISIONS.md` 2026-12-16. 구현 지도: `TDD.md` §5 "앱인토스 이벤트 기록".
+- 코드: `Assets/Plugins/WebGL/ColoringBootLog.jslib`(새 파일 — 큐 · `t_ms` · `cb_hide`) · `Game/Platform/TossLog.cs`(새 파일) · `GameFlow`(`cb_ready` · `cb_start` · `cb_lesson_open` · `cb_tutorial_end` · `cb_stage_open` · `cb_endless_open`) · `PuzzleController`(`cb_clear` · `cb_stuck` · `cb_lesson_reject`).
+- 확인(코드): SDK 3.9.0 브리지 `unity-bridge.ts`가 `window.AppsInToss`에 web-framework 전체(`eventLog` 포함)를 노출하고 `Analytics`는 web-analytics 판(`screen` · `impression` · `click` — 모두 내부에서 `eventLog`)으로 덮음을 npm 패키지 소스로 확인. jslib는 Node에서 가짜 브리지로 돌려 늦게 뜬 브리지 · 큐 비우기 · `cb_hide` 전송을 확인.
+- **확인 못 한 것**: Unity 컴파일 · EditMode 테스트(클라우드 세션에 에디터 없음) · WebGL 빌드 · 토스 실기에서 콘솔 "분석 > 이벤트"에 실제로 쌓이는지 · `cb_hide`가 앱을 닫을 때 전송되는지.
+
 ### 📅 [2026-12-11] 따라 하기 — 손가락 칸 강제를 품(같은 줄 · 같은 방향이면 받음) · 거절은 항상 알림
 
 - 결정: `DECISIONS.md` 2026-12-11(사용자 — 따라 하기가 너무 빡빡하다, 시작 칸은 중요하지 않다). 아래 제보 조사에 이은 작업.
