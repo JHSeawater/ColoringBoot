@@ -4,6 +4,8 @@
     색은 Assets/Data/Settings/UiTheme.asset과 같게, 그림 파일 · 웹 글꼴 없이 HTML · CSS · SVG만.
     SDK가 빌드 때 index.html에 그대로 넣는다(%AIT_LOADING_SCREEN%). AIT > Reset Loading Screen을 누르면 SDK 기본 화면으로 덮어써지니 누르지 않는다.
     API: AITLoading.onProgress(0~1) · onComplete · onError · hide() — https://developers-apps-in-toss.toss.im/documentation/unity/build/loading-screen-customization
+    이벤트 기록(2026-12-19): 로딩 중에 나간 사람을 보려고 cb_load_start(이 화면이 뜸) · cb_load_error를 남긴다 — Unity가 아직 안 떠서 TossLog를 못 쓰는 구간.
+    상태(window.__cbLog) · 보내는 형식은 Assets/Plugins/WebGL/ColoringBootLog.jslib와 같고, 게임이 뜨면 jslib가 이어받는다(cb_hide는 한 번만 등록). 한쪽을 고치면 다른 쪽도 고친다.
 -->
 
 <style>
@@ -43,6 +45,59 @@
     var fill = document.getElementById('cb-loading-fill');
     var statusText = document.getElementById('cb-loading-status');
 
+    // 이벤트 기록(로딩 구간) — 브리지(type="module")는 이 스크립트보다 늦게 뜬다. 그때까지 큐에 두고, 뜨면 보낸 뒤 cb_hide를 건다.
+    // 실패는 조용히 버린다(화면에 영향 없음). t_ms = 페이지를 연 뒤 ms
+    var LoadWaitMs = 60000;   // 여기서 브리지를 기다리는 상한(AI 가정) — 넘으면 그만 보고, 큐는 게임이 뜬 뒤 jslib가 보낸다
+    var PollMs = 500;
+    var log = window.__cbLog = { queue: [], state: 0, firstAt: -1, last: '', hideHooked: false };   // state: 0 대기 · 1 보냄 가능 · 2 토스 밖(버림)
+    function sender() {
+        var bridge = window.AppsInToss;
+        if (!bridge) return null;
+        if (typeof bridge.eventLog === 'function') return bridge.eventLog;
+        if (bridge.Analytics && typeof bridge.Analytics.log === 'function') return bridge.Analytics.log;
+        return null;
+    }
+    function send(fn, item) {
+        try {
+            var result = fn({ log_name: item.name, log_type: 'event', params: item.params });
+            if (result && typeof result.then === 'function') result.then(null, function () {});
+        } catch (e) {
+            // 기록 실패는 버린다
+        }
+    }
+    function logEvent(name) {
+        log.last = name;
+        var item = { name: name, params: { t_ms: Math.round(performance.now()) } };
+        if (log.state === 1) {
+            var fn = sender();
+            if (fn) send(fn, item);
+        } else if (log.state === 0) {
+            log.queue.push(item);
+        }
+    }
+    function waitBridge() {
+        if (log.state !== 0) return;   // jslib가 먼저 보냈거나(1) 토스 밖으로 정했다(2)
+        var fn = sender();
+        if (fn) {
+            log.state = 1;
+            var items = log.queue;
+            log.queue = [];
+            for (var i = 0; i < items.length; i++) send(fn, items[i]);
+            if (!log.hideHooked) {
+                log.hideHooked = true;
+                document.addEventListener('visibilitychange', function () {
+                    if (document.visibilityState !== 'hidden') return;
+                    var hideFn = sender();
+                    if (hideFn) send(hideFn, { name: 'cb_hide', params: { t_ms: Math.round(performance.now()), last: log.last } });
+                });
+            }
+            return;
+        }
+        if (performance.now() < LoadWaitMs) setTimeout(waitBridge, PollMs);
+    }
+    logEvent('cb_load_start');
+    waitBridge();
+
     // AITLoading은 이 화면보다 늦게 준비될 수 있어 기다렸다가 붙는다(SDK 기본 화면과 같은 방식)
     var check = setInterval(function () {
         if (!window.AITLoading) return;
@@ -61,6 +116,7 @@
             loading.classList.remove('done');
             loading.classList.add('error');
             statusText.textContent = '불러오지 못했어요. 새로고침해 주세요.';
+            logEvent('cb_load_error');
             console.error(error && error.message);
         });
     }, 10);
