@@ -9,6 +9,15 @@
 
 ---
 
+### 📅 [2026-12-19] 이벤트 기록 PR 검증 · 로딩 구간 기록 추가(`cb_load_start` · `cb_load_error`)
+
+- 결정: `DECISIONS.md` 2026-12-19. 구현 지도: `TDD.md` §5 "앱인토스 이벤트 기록"의 "로딩 구간".
+- 상황: 체류 시간이 짧은 원인을 보려고 PR 1을 확인 — 아직 병합 · 빌드 전이라 출시본에는 이벤트 기록이 없다(마지막 앱인토스 패키지는 2026-12-11).
+- PR 검증(2026-12-16 "확인 못 한 것" 중 컴파일 · 테스트): 에디터가 꺼져 있어 Unity 6000.6.2f1 배치 모드(`-batchmode -runTests -testPlatform EditMode`)로 실행 — 컴파일 에러 0 · C# 경고 0 · EditMode 577/577. jslib는 Node 가짜 브리지 13경우 통과(즉시 전송 · 늦은 브리지 · 토스 밖 · `cb_hide` · 던지는 브리지 · 큐 상한).
+- 코드: `Assets/AppsInToss/loading.html`(로딩 화면 스크립트에 기록 — `cb_load_start` · `cb_load_error` · 브리지 대기 · `cb_hide` 등록) · `ColoringBootLog.jslib`(상태를 `Module.cbLog` → `window.__cbLog`로 옮겨 로딩 화면과 함께 씀).
+- 확인(코드): SDK 3.9.0 `WebGLBuildCopier`가 `loading.html`을 `index.html`의 `%AIT_LOADING_SCREEN%`에 그대로 넣고, 그 자리는 브리지(`type="module"`) · Unity 로더보다 앞이다(템플릿 · 2026-12-11 산출물 `ait-build/index.html`). Node 가짜 페이지에서 로딩 화면 스크립트 + jslib를 차례로 돌려 12경우 통과 — 로딩 중 가림(`cb_hide`의 `last=cb_load_start`) · 게임이 뜬 뒤 `cb_hide` 한 번만 · 로딩 오류 · 60초 넘겨 뜬 브리지(jslib가 큐를 이어 보냄) · 토스 밖(폴링 멈춤) · 던지는 브리지. 바꾼 뒤 배치 모드로 다시 컴파일 에러 0 · EditMode 577/577.
+- **확인 못 한 것**: WebGL · 앱인토스 빌드(`TossLog`의 `#if UNITY_WEBGL` 경로 · jslib 링크 · 로딩 화면이 실제 `index.html`에서 도는지) · 토스 실기에서 콘솔 "분석 > 이벤트"에 쌓이는지 · 앱을 닫을 때 `cb_hide`가 전송되는지.
+
 ### 📅 [2026-12-16] 앱인토스 이벤트 기록 — 첫 30초 이탈 지점(클라우드 세션, PR)
 
 - 결정: `DECISIONS.md` 2026-12-16. 구현 지도: `TDD.md` §5 "앱인토스 이벤트 기록".
