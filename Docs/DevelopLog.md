@@ -16,7 +16,10 @@
 - PR 검증(2026-12-16 "확인 못 한 것" 중 컴파일 · 테스트): 에디터가 꺼져 있어 Unity 6000.6.2f1 배치 모드(`-batchmode -runTests -testPlatform EditMode`)로 실행 — 컴파일 에러 0 · C# 경고 0 · EditMode 577/577. jslib는 Node 가짜 브리지 13경우 통과(즉시 전송 · 늦은 브리지 · 토스 밖 · `cb_hide` · 던지는 브리지 · 큐 상한).
 - 코드: `Assets/AppsInToss/loading.html`(로딩 화면 스크립트에 기록 — `cb_load_start` · `cb_load_error` · 브리지 대기 · `cb_hide` 등록) · `ColoringBootLog.jslib`(상태를 `Module.cbLog` → `window.__cbLog`로 옮겨 로딩 화면과 함께 씀).
 - 확인(코드): SDK 3.9.0 `WebGLBuildCopier`가 `loading.html`을 `index.html`의 `%AIT_LOADING_SCREEN%`에 그대로 넣고, 그 자리는 브리지(`type="module"`) · Unity 로더보다 앞이다(템플릿 · 2026-12-11 산출물 `ait-build/index.html`). Node 가짜 페이지에서 로딩 화면 스크립트 + jslib를 차례로 돌려 12경우 통과 — 로딩 중 가림(`cb_hide`의 `last=cb_load_start`) · 게임이 뜬 뒤 `cb_hide` 한 번만 · 로딩 오류 · 60초 넘겨 뜬 브리지(jslib가 큐를 이어 보냄) · 토스 밖(폴링 멈춤) · 던지는 브리지. 바꾼 뒤 배치 모드로 다시 컴파일 에러 0 · EditMode 577/577.
-- **확인 못 한 것**: WebGL · 앱인토스 빌드(`TossLog`의 `#if UNITY_WEBGL` 경로 · jslib 링크 · 로딩 화면이 실제 `index.html`에서 도는지) · 토스 실기에서 콘솔 "분석 > 이벤트"에 쌓이는지 · 앱을 닫을 때 `cb_hide`가 전송되는지.
+- 커밋 · 병합(사용자 "올리고 병합"): PR 1에 `2ad309e`를 더해 rebase 병합 → `main` `d462174`(이벤트 기록) · `013dbe9`(로딩 구간).
+- 빌드(사용자 "빌드 진행"): 앱인토스 패키지 `ait-build/coloringboot.ait` 15,699,813바이트(`AIT/Advanced/Build & Package` · 증분 약 4분 · `[AIT 정리]` 1회 · `ProjectSettings` 변화 없음). 앞 패키지는 `Builds/AitArchive/coloringboot-20261211.ait`. 크기 · 확인 내용은 `BuildHistory.md`. 우리 템플릿 WebGL은 빌드하지 않았다. 빌드가 끝나면 SDK "성공" 알림 창이 에디터를 막는다 — [확인]을 눌러야 `[AIT 정리]`가 돈다(이번에는 창 메시지로 눌렀다).
+- 확인(WebGL · PC Chrome · 로컬 서버 · 패키지 사본에 `eventLog` 엿보기): 로딩 화면 → 게임 → 따라 하기 1번까지 이벤트가 순서대로 나감 — `cb_load_start` → `cb_ready` → `cb_start` → `cb_lesson_open` → `cb_lesson_reject` → `cb_clear` → `cb_tutorial_end` → `cb_hide`(가림은 `visibilitychange`를 흉내). 토스 밖에서는 실제 `eventLog`가 예외를 던지는데("apps-in-toss 웹뷰 환경이 아니에요") 게임은 그대로 진행됨.
+- **확인 못 한 것**: 토스 실기에서 콘솔 "분석 > 이벤트"에 쌓이는지 · 앱을 닫을 때 `cb_hide`가 전송되는지 · 휴대폰에서의 첫 로딩 시간(`cb_ready`의 `t_ms`로 보게 됨). 패키지를 올리는 것은 사용자.
 
 ### 📅 [2026-12-16] 앱인토스 이벤트 기록 — 첫 30초 이탈 지점(클라우드 세션, PR)
 
