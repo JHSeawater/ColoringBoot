@@ -220,7 +220,6 @@ namespace ColoringBoot.Game
             _skipButton.gameObject.SetActive(false);
             _skipConfirm.Hide();
             _paintCard.SetActive(false);
-            TossLog.Event("cb_lesson_open", "lesson", (lesson + 1).ToString());
             if (!_puzzle.OpenLesson(_tutorialCatalog.Stages[lesson], lesson, _data))
             {
                 ShowSelect();
@@ -272,8 +271,9 @@ namespace ColoringBoot.Game
                 start = Array.FindIndex(_stages, s => string.Equals(s, name, StringComparison.OrdinalIgnoreCase));
                 if (start < 0) Debug.LogWarning($"주소의 스테이지 '{name}'를 찾지 못해 타이틀을 엽니다", this);
             }
-            // 첫 화면이 떴다 — t_ms가 첫 로딩(엔진 · 저장소 읽기 포함) 시간. store: 저장소 상태(토스 Storage 읽기 실패가 이탈과 겹치는지)
-            TossLog.Event("cb_ready", "store", storeStatus.ToString(), "returning", _data.TutorialSeen ? "1" : "0");
+            // 첫 화면이 떴다 — t_ms가 첫 로딩(엔진 · 저장소 읽기 포함) 시간. store: 저장소 상태(토스 Storage 읽기 실패가 이탈과 겹치는지).
+            // 이름의 new · back: 따라 하기를 본 적이 있는가(다시 온 사람 — 개발자 확인 방문을 새 유입과 가른다)
+            TossLog.Event(_data.TutorialSeen ? "cb_ready_back" : "cb_ready_new", "store", storeStatus.ToString());
             if (start >= 0) OpenStage(start);
             else if (_lab) ShowSelect();
             else ShowTitle();
@@ -358,7 +358,7 @@ namespace ColoringBoot.Game
             {
                 // 따라 하기를 끝냈거나 목록으로 나갔다 — 다음부터는 자동으로 열지 않는다. done: 마지막 레슨을 풀고 "다음"으로 왔는가
                 bool done = _lesson + 1 >= _tutorialCatalog.Stages.Count && _puzzle.IsSolved;
-                TossLog.Event("cb_tutorial_end", "lesson", (_lesson + 1).ToString(), "done", done ? "1" : "0");
+                TossLog.Event(done ? "cb_tutorial_done" : "cb_tutorial_quit_" + (_lesson + 1));
                 _lesson = -1;
                 _data.TutorialSeen = true;
             }
@@ -404,7 +404,6 @@ namespace ColoringBoot.Game
             _skipButton.gameObject.SetActive(false);
             _skipConfirm.Hide();
             _paintCard.SetActive(false);
-            TossLog.Event("cb_stage_open", "stage", _stages[index], "cleared", _data.Progress.IsCleared(_stages[index]) ? "1" : "0");
             if (!_puzzle.Open(_list.Stages[index], index + 1, _data, _paletteOverride))
             {
                 ShowSelect();
@@ -630,7 +629,6 @@ namespace ColoringBoot.Game
         {
             Stage[] pool = EndlessPool(tier);
             int index = _data.Endless.Current(EndlessKeys[tier]) % pool.Length;
-            TossLog.Event("cb_endless_open", "tier", EndlessKeys[tier]);
             _titleScreen.SetActive(false);
             _endless.gameObject.SetActive(false);
             _select.gameObject.SetActive(false);
@@ -639,7 +637,7 @@ namespace ColoringBoot.Game
             _endlessTier = tier;
             _current = -1;
             _lesson = -1;
-            _puzzle.Open(pool[index], $"Endless{EndlessKeys[tier]}{index:D4}", $"{EndlessNames[tier]} {index + 1}번", _data, _paletteOverride);
+            _puzzle.Open(pool[index], $"Endless{EndlessKeys[tier]}{index:D4}", $"{EndlessNames[tier]} {index + 1}번", _data, _paletteOverride, "endless_" + EndlessKeys[tier]);
             _nextLabel.text = NextText;
             _skipButton.gameObject.SetActive(true);
             _skipConfirm.Hide();

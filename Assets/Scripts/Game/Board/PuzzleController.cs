@@ -49,9 +49,10 @@ namespace ColoringBoot.Game
 
         private int _lesson = -1;    // 따라 하기 레슨(-1 = 아님) — TutorialLessons
         private bool _trapDone;      // 레슨의 일부러 막혀 보기를 마쳤는가
-        private bool _rejectLogged;  // 이번에 연 판에서 받지 않은 획을 기록했는가(cb_lesson_reject — 판마다 한 번)
+        private bool _rejectLogged;  // 이번에 연 판에서 받지 않은 획을 기록했는가(cb_reject_판 — 판마다 한 번)
         private SaveData _data;
         private string _stageId;   // 스테이지 파일 이름 — 기록의 키
+        private string _logKey;    // 이벤트 이름 끝에 붙는 판 이름(TossLog) — 스테이지 파일 이름 · "lesson_번호" · "endless_난이도", 소문자
         private PuzzleSession _session;
         private int? _minMoves;
         private bool _symbols;
@@ -86,7 +87,7 @@ namespace ColoringBoot.Game
 
         // 스테이지를 연다(같은 보드 화면을 다시 쓴다). 스테이지 코드를 읽지 못하면 false.
         // paletteOverride: 주소 ?palette= (QA — 모든 스테이지를 그 팔레트로), 없으면 스테이지의 palette
-        public bool Open(TextAsset asset, int number, SaveData data, string paletteOverride = null)
+        public bool Open(TextAsset asset, int number, SaveData data, string paletteOverride = null, string logKey = null)
         {
             Stage stage;
             try
@@ -98,17 +99,19 @@ namespace ColoringBoot.Game
                 Debug.LogError($"스테이지 '{asset.name}' 코드를 읽지 못했습니다: {e.Message}", this);
                 return false;
             }
-            Open(stage, asset.name, $"{number}. {stage.Name}", data, paletteOverride);
+            Open(stage, asset.name, $"{number}. {stage.Name}", data, paletteOverride, logKey);
             return true;
         }
 
-        // 스테이지를 연다 — id는 기록의 키(파일 이름 · 무한 모드 퍼즐 번호), title은 위쪽 이름 줄 (2026-10-07 무한 모드)
-        public void Open(Stage stage, string id, string title, SaveData data, string paletteOverride = null)
+        // 스테이지를 연다 — id는 기록의 키(파일 이름 · 무한 모드 퍼즐 번호), title은 위쪽 이름 줄 (2026-10-07 무한 모드).
+        // logKey: 이벤트 이름에 붙일 판 이름(없으면 id) — 무한 모드는 퍼즐마다 이름이 달라 난이도로 묶는다
+        public void Open(Stage stage, string id, string title, SaveData data, string paletteOverride = null, string logKey = null)
         {
             ColorPalette palette = ChoosePalette(paletteOverride ?? stage.Palette, id);
 
             _data = data;
             _stageId = id;
+            _logKey = (logKey ?? id).ToLowerInvariant();
             FirstClear = false;
             _lesson = -1;
             _trapDone = false;
@@ -132,13 +135,14 @@ namespace ColoringBoot.Game
 
             _data.Stats.Opened(_stageId);
             _data.SaveStats();
+            TossLog.Event("cb_open_" + _logKey);
             Refresh();
         }
 
         // 따라 하기 레슨을 연다(TutorialLessons의 lesson번째) — 정해진 획만 그을 수 있고, 손가락 표시와 한 줄 설명이 나온다
         public bool OpenLesson(TextAsset asset, int lesson, SaveData data)
         {
-            if (!Open(asset, lesson + 1, data)) return false;
+            if (!Open(asset, lesson + 1, data, null, "lesson_" + (lesson + 1))) return false;
             _lesson = lesson;
             Refresh();
             return true;
@@ -249,7 +253,7 @@ namespace ColoringBoot.Game
                 if (!_rejectLogged)
                 {
                     _rejectLogged = true;
-                    TossLog.Event("cb_lesson_reject", "lesson", (_lesson + 1).ToString());
+                    TossLog.Event("cb_reject_" + _logKey);
                 }
                 return;
             }
@@ -267,9 +271,9 @@ namespace ColoringBoot.Game
                 _data.Stats.Cleared(_stageId, _session.MoveCount);
                 _data.SaveProgress();
                 _data.SaveStats();
-                TossLog.Event("cb_clear", "stage", _stageId, "moves", _session.MoveCount.ToString());
+                TossLog.Event("cb_clear_" + _logKey, "moves", _session.MoveCount.ToString());
             }
-            else if (_session.IsDead && !wasDead) TossLog.Event("cb_stuck", "stage", _stageId);
+            else if (_session.IsDead && !wasDead) TossLog.Event("cb_stuck_" + _logKey);
             // 플레이 기록은 획마다 저장하지 않는다 — 판을 열 때 · 떠날 때 · 클리어 · 백그라운드 때만(앱인토스 저장소 호출 수, 2026-12-05)
             // 클리어 · 새로 막힘은 물결이 끝난 뒤 반응과 함께 안내 띠를 띄운다(이미 막혀 있었으면 띠는 그대로)
             bool react = _session.IsSolved || (_session.IsDead && !wasDead);
