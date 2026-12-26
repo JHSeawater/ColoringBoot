@@ -18,7 +18,10 @@
   - `GameFlow`: 열림 이벤트 세 줄(`cb_lesson_open` · `cb_stage_open` · `cb_endless_open`)을 빼고(판을 여는 곳 하나로 모음), `cb_tutorial_end` → `cb_tutorial_done` · `cb_tutorial_quit_N`, `cb_ready` → `cb_ready_new` · `cb_ready_back`(이것은 사용자가 고른 범위 밖 — AI가 더함, `DECISIONS.md`).
   - jslib · 로딩 화면은 그대로(`cb_load_start` · `cb_load_error` · `cb_hide`).
 - 확인(코드 · 테스트): 에디터가 꺼져 있어 Unity 배치 모드로 실행 — 컴파일 에러 0 · C# 경고 0 · EditMode 577/577 통과.
-- **확인 못 한 것**: 새 이름이 실제로 나가는지(전송은 WebGL 빌드에서만 — 앱인토스 빌드 뒤 패키지 사본을 브라우저로 열어 봐야 한다) · 숫자가 든 이름과 많은 이름 종류를 콘솔이 그대로 받는지(문서에 규칙이 없음) · 토스 실기.
+- 커밋(사용자 "작업 트리의 변경 사항을 적절한 메시지로 커밋"): `1eb1c3e`(코드 · TDD · DECISIONS) · `81bdede`(DevelopLog · Task). push는 하지 않음.
+- 빌드(사용자 "빌드 진행"): 앱인토스 패키지 `ait-build/coloringboot.ait` 15,696,951바이트(증분 약 5분 · `[AIT 정리]` 1회 · `ProjectSettings` 변화 없음). 앞 패키지(12-19 20:20, 15,700,699바이트)는 `Builds/AitArchive/coloringboot-20261219.ait`. 크기 · 확인 내용은 `BuildHistory.md`.
+- 확인(WebGL · PC Chrome · 로컬 서버 · 패키지 사본에 `eventLog` 엿보기): `cb_load_start` → `cb_ready_new` → `cb_start` → `cb_open_lesson_1` → `cb_reject_lesson_1` → `cb_clear_lesson_1` → `cb_open_lesson_2` → `cb_tutorial_quit_2` → `cb_open_basket` → `cb_hide`(`last=cb_open_basket`). 콘솔 에러 0. 빌드 파일에 옛 이름은 없다.
+- **확인 못 한 것**: 브라우저에서 내 보지 못한 이름(`cb_stuck_<판>` · `cb_tutorial_done` · `cb_ready_back` · 무한 모드 — 빌드 파일의 문자열로만 확인) · 숫자가 든 이름과 많은 이름 종류를 콘솔이 그대로 받는지(문서에 규칙이 없음) · 토스 실기. 패키지를 올리는 것은 사용자.
 - 참고: 작업 트리에 이 작업과 무관한 변경이 남아 있다 — `Assets/Settings/UniversalRenderPipelineGlobalSettings.asset`(수정됨) · `Assets/_Recovery/0.unity`(2026-12-19 20:17 에디터 복구 파일). 건드리지 않았다.
 
 ### 📅 [2026-12-26] 콘솔의 다른 지표 — 2분 넘게 머문 사람은 있다 · 다음 날 다시 온 사람이 없다
